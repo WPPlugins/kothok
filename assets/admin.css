@@ -1,0 +1,181 @@
+/*
+ * The Kothok admin page, in the Kothok dashboard's own look: white cards on a
+ * light gray page, gray-200 borders, 12px corners, small uppercase labels and
+ * tinted icon tiles. Tailwind's gray and indigo scales, written out.
+ *
+ * Everything is scoped to .kothok, so no other admin page changes, and no web
+ * font is downloaded: the stack names Inter first for anyone who has it.
+ */
+.kothok {
+	--k-gray-50: #f9fafb; --k-gray-100: #f3f4f6; --k-gray-200: #e5e7eb; --k-gray-300: #d1d5db;
+	--k-gray-400: #9ca3af; --k-gray-500: #6b7280; --k-gray-600: #4b5563; --k-gray-700: #374151; --k-gray-800: #1f2937; --k-gray-900: #111827;
+	--k-indigo-50: #eef2ff; --k-indigo-500: #6366f1; --k-indigo-600: #4f46e5; --k-indigo-700: #4338ca;
+	--k-emerald-50: #ecfdf5; --k-emerald-500: #10b981; --k-emerald-600: #059669;
+	--k-sky-50: #f0f9ff; --k-sky-600: #0284c7;
+	--k-amber-50: #fffbeb; --k-amber-100: #fef3c7; --k-amber-200: #fde68a; --k-amber-600: #d97706; --k-amber-700: #b45309; --k-amber-900: #78350f;
+	--k-rose-50: #fff1f2; --k-rose-600: #e11d48; --k-rose-700: #be123c;
+	--k-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+	--k-radius: 12px; --k-radius-sm: 8px;
+
+	margin: 0 0 0 -20px; padding: 0 32px 48px; min-height: calc(100vh - 32px);
+	background: var(--k-gray-50); color: var(--k-gray-900);
+	font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-size: 14px; line-height: 1.5;
+}
+.kothok *, .kothok *::before, .kothok *::after { box-sizing: border-box; }
+/* One class of specificity: enough to beat WordPress admin's element rules
+ * (h3 { margin: 1em 0 }), and no more, so every component rule below -- also
+ * one class, and later in the file -- still wins. */
+.kothok :where(h1, h2, h3, p, dl, ul, ol) { margin: 0; padding: 0; }
+.kothok a { color: var(--k-indigo-600); text-decoration: none; }
+.kothok a:hover { color: var(--k-indigo-700); }
+.kothok svg { flex-shrink: 0; }
+
+/* Header, like the dashboard's top bar */
+.kothok-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -32px 28px; padding: 14px 32px; background: #fff; border-bottom: 1px solid var(--k-gray-200); }
+.kothok-brand { display: flex; align-items: center; gap: 12px; }
+.kothok-mark { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--k-indigo-600); color: #fff; font-weight: 700; font-size: 17px; }
+.kothok-brand h1 { font-size: 16px; font-weight: 600; line-height: 1.2; }
+.kothok-brand p { font-size: 12px; color: var(--k-gray-500); }
+.kothok-top-actions { display: flex; align-items: center; gap: 10px; }
+
+.kothok-wrap { max-width: 1152px; margin: 0 auto; }
+.kothok-greeting { margin-bottom: 20px; }
+.kothok-greeting h2 { font-size: 20px; font-weight: 600; }
+.kothok-greeting p { color: var(--k-gray-500); margin-top: 2px; }
+
+/* Pills */
+.kothok-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--k-gray-100); color: var(--k-gray-700); }
+.kothok-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--k-gray-400); }
+.kothok-pill.is-on { background: var(--k-emerald-50); color: var(--k-emerald-600); }
+.kothok-pill.is-on::before { background: var(--k-emerald-500); }
+.kothok-pill.is-warn { background: var(--k-amber-50); color: var(--k-amber-700); }
+.kothok-pill.is-warn::before { background: var(--k-amber-600); }
+
+/* Segmented tabs, as the dashboard's SegmentedTabs */
+.kothok-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; margin-bottom: 20px; border-radius: 10px; background: rgba(243, 244, 246, 0.8); }
+/* gray-600, one step darker than the dashboard: gray-500 on the track is 4.4:1, under WCAG AA. */
+.kothok-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--k-gray-600); }
+.kothok-tabs a:hover { color: var(--k-gray-800); }
+.kothok-tabs a.is-active { background: #fff; color: var(--k-gray-900); box-shadow: var(--k-shadow-sm), 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.kothok-tabs a:focus-visible { outline: 2px solid rgba(99, 102, 241, 0.3); outline-offset: 1px; box-shadow: none; }
+
+/* Cards */
+.kothok-card { background: #fff; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius); box-shadow: var(--k-shadow-sm); padding: 20px; }
+.kothok-card + .kothok-card { margin-top: 16px; }
+/* In a grid the gap spaces the cards; a margin would push all but the first down. */
+.kothok-grid > .kothok-card { margin-top: 0; }
+.kothok-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.kothok-card-head h2, .kothok-card-head h3 { font-size: 15px; font-weight: 600; }
+.kothok-card-head p { font-size: 13px; color: var(--k-gray-500); margin-top: 2px; }
+.kothok-grid { display: grid; gap: 16px; }
+.kothok-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kothok-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kothok-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kothok-section { margin-top: 16px; }
+@media (max-width: 1100px) { .kothok-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kothok-grid-3 { grid-template-columns: 1fr; } }
+@media (max-width: 782px) { .kothok { padding: 0 16px 32px; margin-left: -10px; } .kothok-top { margin: 0 -16px 20px; padding: 12px 16px; } .kothok-grid-2, .kothok-grid-4 { grid-template-columns: 1fr; } }
+
+/* Metric tile, as MetricCard compact */
+.kothok-metric { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
+.kothok-metric > div { min-width: 0; }
+.kothok-tile { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--k-radius); }
+.kothok-tile.sm { width: 36px; height: 36px; border-radius: var(--k-radius-sm); }
+.kothok-tone-indigo .kothok-tile, .kothok-tile.indigo { background: var(--k-indigo-50); color: var(--k-indigo-600); }
+.kothok-tone-emerald .kothok-tile, .kothok-tile.emerald { background: var(--k-emerald-50); color: var(--k-emerald-600); }
+.kothok-tone-sky .kothok-tile, .kothok-tile.sky { background: var(--k-sky-50); color: var(--k-sky-600); }
+.kothok-tone-amber .kothok-tile, .kothok-tile.amber { background: var(--k-amber-50); color: var(--k-amber-600); }
+.kothok-tone-rose .kothok-tile, .kothok-tile.rose { background: var(--k-rose-50); color: var(--k-rose-600); }
+.kothok-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--k-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kothok-value { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; min-width: 0; }
+.kothok-value strong { font-size: 24px; font-weight: 600; line-height: 1.2; }
+.kothok-value span { font-size: 12px; color: var(--k-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kothok-tone-indigo .kothok-value strong { color: var(--k-indigo-600); }
+.kothok-tone-emerald .kothok-value strong { color: var(--k-emerald-600); }
+.kothok-tone-sky .kothok-value strong { color: var(--k-sky-600); }
+.kothok-tone-amber .kothok-value strong { color: var(--k-amber-600); }
+.kothok-tone-rose .kothok-value strong { color: var(--k-rose-700); }
+
+/* Banner, as the dashboard's "needs a person" notice */
+.kothok-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 12px 16px; border-radius: var(--k-radius); border: 1px solid var(--k-amber-200); background: rgba(255, 251, 235, 0.7); }
+.kothok-banner-body { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.kothok-banner .kothok-tile { background: var(--k-amber-100); color: var(--k-amber-700); }
+.kothok-banner strong { display: block; font-size: 14px; font-weight: 600; color: var(--k-amber-900); }
+.kothok-banner span { display: block; font-size: 12px; color: #92400e; }
+.kothok-banner.is-ok { border-color: #a7f3d0; background: rgba(236, 253, 245, 0.7); }
+.kothok-banner.is-ok .kothok-tile { background: #d1fae5; color: var(--k-emerald-600); }
+.kothok-banner.is-ok strong { color: #064e3b; }
+.kothok-banner.is-ok span { color: #065f46; }
+.kothok-banner.is-error { border-color: #fecdd3; background: rgba(255, 241, 242, 0.7); }
+.kothok-banner.is-error .kothok-tile { background: #ffe4e6; color: var(--k-rose-700); }
+.kothok-banner.is-error strong { color: #881337; }
+.kothok-banner.is-error span { color: #9f1239; }
+
+/* Usage bars, as Top intents */
+.kothok-bar-row + .kothok-bar-row { margin-top: 14px; }
+.kothok-bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+.kothok-bar-top b { font-weight: 600; }
+.kothok-bar-top span { color: var(--k-gray-500); font-variant-numeric: tabular-nums; }
+.kothok-bar { height: 6px; border-radius: 999px; background: var(--k-gray-100); overflow: hidden; }
+.kothok-bar i { display: block; height: 100%; border-radius: 999px; background: var(--k-indigo-500); }
+.kothok-bar.is-high i { background: var(--k-amber-600); }
+.kothok-bar.is-full i { background: var(--k-rose-600); }
+
+/* Buttons and fields, like the dashboard's shadcn controls */
+.kothok-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: var(--k-radius-sm); border: 1px solid transparent; font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.kothok .kothok-btn-primary { background: var(--k-indigo-600); color: #fff; }
+.kothok .kothok-btn-primary:hover { background: var(--k-indigo-700); color: #fff; }
+.kothok .kothok-btn-outline { background: #fff; color: var(--k-gray-800); border-color: var(--k-gray-200); box-shadow: var(--k-shadow-sm); }
+.kothok .kothok-btn-outline:hover { background: var(--k-gray-50); color: var(--k-gray-900); }
+.kothok .kothok-btn-danger { background: #fff; color: var(--k-rose-700); border-color: #fecdd3; }
+.kothok .kothok-btn-danger:hover { background: var(--k-rose-50); }
+.kothok-btn:focus-visible { outline: 2px solid rgba(99, 102, 241, 0.35); outline-offset: 2px; }
+.kothok-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.kothok-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.kothok form.kothok-inline { display: inline; margin: 0; }
+
+.kothok-field { margin-bottom: 14px; }
+.kothok-field > label, .kothok-field > .kothok-field-label { display: block; font-size: 12px; font-weight: 500; color: var(--k-gray-700); margin-bottom: 6px; }
+.kothok-field input[type="text"], .kothok-field input[type="email"], .kothok-field select { width: 100%; max-width: 420px; height: 36px; padding: 0 12px; margin: 0; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius-sm); background: #fff; color: var(--k-gray-900); font-size: 14px; box-shadow: var(--k-shadow-sm); }
+.kothok-field input:focus, .kothok-field select:focus { border-color: var(--k-indigo-500); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); outline: none; }
+.kothok-help { font-size: 12px; color: var(--k-gray-500); margin-top: 4px; }
+.kothok-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--k-gray-100); }
+.kothok-check:first-child { border-top: 0; padding-top: 0; }
+.kothok-check input { margin-top: 3px; }
+.kothok-check > span { display: block; }
+.kothok-check b { display: block; font-weight: 500; font-size: 14px; color: var(--k-gray-900); }
+.kothok-check b + span { display: block; font-size: 12px; color: var(--k-gray-500); }
+
+/* Onboarding */
+.kothok-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 20px; padding: 0; list-style: none; font-size: 13px; color: var(--k-gray-500); }
+.kothok-steps li { display: flex; align-items: center; gap: 8px; margin: 0; }
+.kothok-steps li + li::before { content: ""; width: 28px; height: 1px; background: var(--k-gray-300); margin-right: 2px; }
+.kothok-steps b { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--k-gray-100); color: var(--k-gray-500); font-size: 12px; }
+.kothok-steps .is-current { color: var(--k-gray-900); font-weight: 500; }
+.kothok-steps .is-current b { background: var(--k-indigo-600); color: #fff; }
+.kothok-steps .is-done b { background: var(--k-emerald-50); color: var(--k-emerald-600); }
+.kothok-hero { padding: 28px; }
+.kothok-hero h2 { font-size: 22px; font-weight: 600; }
+.kothok-hero > p { color: var(--k-gray-500); margin-top: 4px; max-width: 640px; }
+.kothok-list { margin: 14px 0 0; padding: 0; list-style: none; }
+.kothok-list li { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 8px; color: var(--k-gray-700); }
+.kothok-list svg { color: var(--k-emerald-600); margin-top: 2px; }
+
+/* Plans, as the dashboard's billing cards */
+.kothok-plan { display: flex; flex-direction: column; }
+.kothok-plan.is-current { border-color: var(--k-indigo-500); box-shadow: 0 0 0 1px var(--k-indigo-500), var(--k-shadow-sm); }
+.kothok-plan h3 { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.kothok-plan .kothok-tagline { font-size: 13px; color: var(--k-gray-500); margin-top: 2px; min-height: 20px; }
+.kothok-price { margin: 14px 0 4px; }
+.kothok-price strong { font-size: 28px; font-weight: 600; }
+.kothok-price span { color: var(--k-gray-500); font-size: 13px; }
+.kothok-plan .kothok-actions { margin-top: auto; padding-top: 16px; }
+.kothok-badge { display: inline-flex; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: var(--k-indigo-50); color: var(--k-indigo-700); }
+.kothok-badge.amber { background: var(--k-amber-100); color: var(--k-amber-700); }
+
+.kothok-kv { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; margin: 0; font-size: 13px; }
+.kothok-kv dt { color: var(--k-gray-500); }
+.kothok-kv dd { margin: 0; color: var(--k-gray-900); }
+.kothok-muted { color: var(--k-gray-500); }
+.kothok-danger-zone { border-color: #fecdd3; }
+.kothok-footer { margin-top: 28px; font-size: 12px; color: var(--k-gray-500); text-align: center; }
