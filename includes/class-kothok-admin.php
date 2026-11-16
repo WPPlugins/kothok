@@ -19,6 +19,8 @@ defined( 'ABSPATH' ) || exit;
 class Kothok_Admin {
 
 	const PAGE        = 'kothok';
+	// The Kothok K mark. WordPress paints the fill in the colour of the admin menu.
+	const MENU_ICON   = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9Ii0xNyAwIDI4NiAyODYiPjxwYXRoIGZpbGw9ImJsYWNrIiBkPSJNMTAgMEwxMDAgMFExMTAgMCAxMTAgMTBMMTEwIDE0MFExMTAgMTQ0IDEwNy44IDE0Ny40TDIzLjQgMjc3LjZRMTggMjg2IDggMjg2TDEwIDI4NlEwIDI4NiAwIDI3NkwwIDEwUTAgMCAxMCAwWk0xMTUuNCAxMzkuOEwyMTMuOCA5LjZRMjIxIDAgMjMzIDBMMjQyIDBRMjUyIDAgMjUyIDEwTDI1MiAxMzRRMjUyIDE0NCAyNDIgMTQzLjlMMTE3IDE0M1ExMTMgMTQzIDExNS40IDEzOS44Wk0xMTQuMiAxNDkuNEwyMjkuNSAyMzQuNFEyNTIgMjUxIDI1MiAyNzlMMjUyIDI3NlEyNTIgMjg2IDI0MiAyODZMMTIxIDI4NlExMTEgMjg2IDExMSAyNzZMMTExIDE1MVExMTEgMTQ3IDExNC4yIDE0OS40WiIvPjwvc3ZnPg==';
 	const ACTION_SAVE = 'kothok_save';
 	const ACTION_SYNC = 'kothok_sync_now';
 	const ACTION_SELLING = 'kothok_selling';
@@ -70,7 +72,7 @@ class Kothok_Admin {
 	}
 
 	public static function menu() {
-		$hook = add_menu_page( __( 'Kothok', 'kothok' ), __( 'Kothok', 'kothok' ), 'manage_options', self::PAGE, array( __CLASS__, 'render' ), 'dashicons-format-chat', 58 );
+		$hook = add_menu_page( __( 'Kothok', 'kothok' ), __( 'Kothok', 'kothok' ), 'manage_options', self::PAGE, array( __CLASS__, 'render' ), self::MENU_ICON, 58 );
 		// The Kothok page schedules again any job that a deactivation or a
 		// failed activation left unscheduled. Only this page pays for the check.
 		add_action( 'load-' . $hook, array( 'Kothok_Jobs', 'resume' ) );
