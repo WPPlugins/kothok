@@ -34,15 +34,60 @@ class Kothok_Options {
 		return wp_parse_args(
 			(array) get_option( self::WIDGET, array() ),
 			array(
-				'public_key' => '',
-				'enabled'    => true,
-				'position'   => 'bottom-right',
-				'color'      => '',
-				'open'       => false,
-				'promo'      => true,
-				'hide_on'    => array(),
+				'public_key'    => '',
+				'enabled'       => true,
+				// Position and colour are the dashboard's: Kothok_Api::status()
+				// copies them here, so the tag starts with the look that
+				// /widget/config would apply a moment later.
+				'position'      => 'bottom-right',
+				'color'         => '',
+				// True when color is the dashboard's copy, not one set in an earlier plugin version.
+				'color_synced'  => false,
+				'open'          => false,
+				'promo'         => true,
+				'hide_on'       => array(),
+				// Cart and checkout: the shopper is paying, and the launcher can
+				// cover the place-order button on small screens.
+				'hide_checkout' => false,
+				// Pixels from the corner, to clear a cookie badge or back-to-top
+				// button. '' leaves the widget's own 20; 0 is a real value.
+				'offset_x'      => '',
+				'offset_y'      => '',
 			)
 		);
+	}
+
+	/**
+	 * Copy the dashboard's position and colour from a status answer into the
+	 * autoloaded widget option. Writes only when they changed.
+	 *
+	 * An empty dashboard colour keeps a colour saved by an earlier plugin
+	 * version, which the widget still uses until the dashboard sets one.
+	 *
+	 * @param array|mixed $look The widget block of a status answer.
+	 */
+	public static function sync_widget_look( $look ) {
+		if ( ! is_array( $look ) ) {
+			return;
+		}
+		$widget  = self::widget();
+		$changes = array();
+		$side    = isset( $look['position'] ) && 'left' === $look['position'] ? 'bottom-left' : 'bottom-right';
+		if ( $side !== $widget['position'] ) {
+			$changes['position'] = $side;
+		}
+		$color = ! empty( $look['color'] ) && preg_match( '/^#[0-9a-fA-F]{3,8}$/', (string) $look['color'] ) ? (string) $look['color'] : '';
+		if ( '' !== $color && $color !== $widget['color'] ) {
+			$changes['color']        = $color;
+			$changes['color_synced'] = true;
+		} elseif ( '' === $color && ! empty( $widget['color_synced'] ) ) {
+			// The dashboard dropped its colour: drop the copy, not a merchant's own.
+			$changes['color']        = '';
+			$changes['color_synced'] = false;
+		}
+		if ( $changes ) {
+			self::save_widget( $changes );
+		}
 	}
 
 	public static function save_widget( array $values ) {

@@ -9,7 +9,7 @@
  * through one-time links that this plugin asks for, such as "Update knowledge
  * base" and "Manage billing". So the merchant has no second password to keep.
  *
- * The merchant pays on the provider's own page, Polar or SSLCommerz. That
+ * The merchant pays on the provider's own page, Stripe or SSLCommerz. That
  * page returns to the Billing tab. No card data goes through WordPress.
  *
  * @package Kothok
@@ -95,7 +95,7 @@ class Kothok_Account {
 		self::guard( self::ACTION_OPEN );
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in guard().
 		$to = isset( $_POST['to'] ) ? sanitize_key( wp_unslash( $_POST['to'] ) ) : 'dashboard';
-		if ( ! in_array( $to, array( 'dashboard', 'knowledge-base', 'billing', 'store' ), true ) ) {
+		if ( ! in_array( $to, array( 'dashboard', 'knowledge-base', 'billing', 'store', 'installation', 'behaviour', 'conversations' ), true ) ) {
 			$to = 'dashboard';
 		}
 		$result = Kothok_Api::handoff( $to );

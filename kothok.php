@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Kothok AI
  * Description:       The Kothok AI assistant on your site, with your WooCommerce products and pages kept in sync.
- * Version:           1.2.3
+ * Version:           1.2.4
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Kothok
@@ -11,14 +11,13 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       kothok
  * WC requires at least: 7.0
- * WC tested up to:   11.2
+ * WC tested up to:   11.3
  *
  * @package Kothok
  */
 
 defined( 'ABSPATH' ) || exit;
-
-define( 'KOTHOK_VERSION', '1.2.3' );
+define( 'KOTHOK_VERSION', '1.2.4' );
 define( 'KOTHOK_FILE', __FILE__ );
 define( 'KOTHOK_DIR', plugin_dir_path( __FILE__ ) );
 

@@ -4,7 +4,7 @@ Tags: ai agents, ai, woocommerce, live chat, customer support
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,10 +37,10 @@ This plugin connects to the Kothok service, run by Kothok (https://kothok.ai), t
 * **Connecting**: the Connect button opens kothok.ai, where you sign in and confirm. Kothok then reads one short code from this site's REST API to confirm the site is yours. This site then sends backend.kothok.ai its site URL, the WordPress, WooCommerce and plugin versions, whether WooCommerce is active, and the site's timezone.
 * **Creating an account**: if you create a Kothok account from the plugin's admin page instead, this site sends backend.kothok.ai the name, email address, store name and country you enter in the form, with the same site details as Connecting. This happens only when you submit the form.
 * **Status checks**: while connected, this site asks backend.kothok.ai for the account's status (plan, features switched on, sync state) when you open the plugin's admin page and during background syncing. These requests send this site's connection token and the plugin version.
-* **Billing**: the Billing and Overview tabs ask backend.kothok.ai for your plan and usage. When you choose a plan, this site sends the plan, billing cycle, currency and any discount code you entered. Kothok then sends you to the payment page of its payment provider, Polar or SSLCommerz, to pay or to manage payment and invoices. You enter your payment details on that provider's page. They never pass through this site.
+* **Billing**: the Billing and Overview tabs ask backend.kothok.ai for your plan and usage. When you choose a plan, this site sends the plan, billing cycle, currency and any discount code you entered. Kothok then sends you to the payment page of its payment provider, Stripe or SSLCommerz, to pay or to manage payment and invoices. You enter your payment details on that provider's page. They never pass through this site.
 
 Kothok: [Terms of service](https://kothok.ai/terms), [Privacy policy](https://kothok.ai/privacy)
-Polar: [Terms of service](https://polar.sh/legal/terms), [Privacy policy](https://polar.sh/legal/privacy)
+Stripe: [Services agreement](https://stripe.com/legal/ssa), [Privacy policy](https://stripe.com/privacy)
 SSLCommerz: [Terms and conditions](https://www.sslcommerz.com/terms-and-conditions/), [Privacy policy](https://www.sslcommerz.com/privacy-policy/)
 
 == Installation ==
@@ -56,6 +56,14 @@ If your site has little traffic, set up a server cron for WordPress so backgroun
 = Does it slow my site down? =
 
 No measurable slowdown is a release requirement. On the front end the plugin adds one deferred script tag and no database queries. Syncing runs in background jobs, one at a time, each limited to a few seconds.
+
+= Where do I change the chat's colour, logo and greeting? =
+
+In your Kothok dashboard, under Installation. Open it from the Messenger tab with Customize in Kothok. The change reaches every page of your site within a minute, without a save in WordPress. The Messenger tab shows a preview and keeps the settings that belong to this site: where the chat shows, and how far it sits from the corner.
+
+= Can a developer decide where the chat shows? =
+
+Yes. The `kothok_show_widget` filter receives true or false for the current page and returns the answer. The `kothok_widget_attributes` filter changes the data- attributes of the chat's script tag, except the public key and the Kothok address, which come from the connection. Give the same answer to every visitor of a page, so page caches keep working.
 
 = Can I edit a product in Kothok? =
 
@@ -78,6 +86,11 @@ On a multisite network, a site can activate the plugin only for itself. If you d
 3. Read every chat in your Kothok dashboard and reply when you want to.
 
 == Changelog ==
+
+
+= 1.2.4 =
+* Kothok now takes payments with Stripe instead of Polar. The plan and billing buttons open the Stripe checkout and customer portal again. Before, the plugin showed "Kothok sent a link to an unknown address".
+* The readme names Stripe as the payment provider and links its terms and privacy policy.
 
 = 1.2.3 =
 * The admin menu shows the Kothok logo.

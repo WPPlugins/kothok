@@ -167,6 +167,9 @@ class Kothok_Api {
 		if ( self::ok( $result ) && is_array( $result['body'] ) ) {
 			$before = (array) get_option( Kothok_Options::STATUS, array() );
 			update_option( Kothok_Options::STATUS, array_merge( $result['body'], array( 'fetched_at' => time(), 'unreachable' => false ) ), false );
+			if ( isset( $result['body']['widget'] ) ) {
+				Kothok_Options::sync_widget_look( $result['body']['widget'] );
+			}
 			// Kothok switched on a feature after the last request. Send the data
 			// for it once now. Do not wait for the next edit or the next night.
 			if ( ! empty( $result['body']['sync_enabled'] ) && empty( $before['sync_enabled'] ) ) {

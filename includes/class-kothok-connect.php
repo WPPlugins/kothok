@@ -76,7 +76,8 @@ class Kothok_Connect {
 
 	/**
 	 * The hosts the plugin sends the browser to: the Kothok dashboard and the
-	 * payment pages of Polar and SSLCommerz, each with its sandbox host.
+	 * payment pages of Stripe and SSLCommerz. Stripe uses the same hosts in
+	 * test mode. SSLCommerz has a sandbox host.
 	 */
 	public static function redirect_hosts() {
 		$dashboard = wp_parse_url( KOTHOK_DASHBOARD_URL, PHP_URL_HOST );
@@ -86,9 +87,8 @@ class Kothok_Connect {
 					array(
 						'kothok.ai',
 						$dashboard ? strtolower( $dashboard ) : '',
-						'polar.sh',
-						'buy.polar.sh',
-						'sandbox.polar.sh',
+						'checkout.stripe.com',
+						'billing.stripe.com',
 						'securepay.sslcommerz.com',
 						'sandbox.sslcommerz.com',
 					)

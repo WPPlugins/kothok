@@ -37,7 +37,7 @@
 .kothok-mark { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--k-indigo-600); color: #fff; font-weight: 700; font-size: 17px; }
 .kothok-brand h1 { font-size: 16px; font-weight: 600; line-height: 1.2; }
 .kothok-brand p { font-size: 12px; color: var(--k-gray-500); }
-.kothok-top-actions { display: flex; align-items: center; gap: 10px; }
+.kothok-top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
 .kothok-wrap { max-width: 1152px; margin: 0 auto; }
 .kothok-greeting { margin-bottom: 20px; }
@@ -45,7 +45,7 @@
 .kothok-greeting p { color: var(--k-gray-500); margin-top: 2px; }
 
 /* Pills */
-.kothok-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--k-gray-100); color: var(--k-gray-700); }
+.kothok-pill { display: inline-flex; flex-shrink: 0; white-space: nowrap; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--k-gray-100); color: var(--k-gray-700); }
 .kothok-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--k-gray-400); }
 .kothok-pill.is-on { background: var(--k-emerald-50); color: var(--k-emerald-600); }
 .kothok-pill.is-on::before { background: var(--k-emerald-500); }
@@ -74,7 +74,7 @@
 .kothok-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kothok-section { margin-top: 16px; }
 @media (max-width: 1100px) { .kothok-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kothok-grid-3 { grid-template-columns: 1fr; } }
-@media (max-width: 782px) { .kothok { padding: 0 16px 32px; margin-left: -10px; } .kothok-top { margin: 0 -16px 20px; padding: 12px 16px; } .kothok-grid-2, .kothok-grid-4 { grid-template-columns: 1fr; } }
+@media (max-width: 782px) { .kothok { padding: 0 16px 32px; margin-left: -10px; } .kothok-top { flex-wrap: wrap; margin: 0 -16px 20px; padding: 12px 16px; } .kothok-grid-2, .kothok-grid-4 { grid-template-columns: 1fr; } }
 
 /* Metric tile, as MetricCard compact */
 .kothok-metric { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
@@ -101,15 +101,15 @@
 .kothok-banner-body { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .kothok-banner .kothok-tile { background: var(--k-amber-100); color: var(--k-amber-700); }
 .kothok-banner strong { display: block; font-size: 14px; font-weight: 600; color: var(--k-amber-900); }
-.kothok-banner span { display: block; font-size: 12px; color: #92400e; }
+.kothok-banner-body > div > span { display: block; font-size: 12px; color: #92400e; }
 .kothok-banner.is-ok { border-color: #a7f3d0; background: rgba(236, 253, 245, 0.7); }
 .kothok-banner.is-ok .kothok-tile { background: #d1fae5; color: var(--k-emerald-600); }
 .kothok-banner.is-ok strong { color: #064e3b; }
-.kothok-banner.is-ok span { color: #065f46; }
+.kothok-banner.is-ok .kothok-banner-body > div > span { color: #065f46; }
 .kothok-banner.is-error { border-color: #fecdd3; background: rgba(255, 241, 242, 0.7); }
 .kothok-banner.is-error .kothok-tile { background: #ffe4e6; color: var(--k-rose-700); }
 .kothok-banner.is-error strong { color: #881337; }
-.kothok-banner.is-error span { color: #9f1239; }
+.kothok-banner.is-error .kothok-banner-body > div > span { color: #9f1239; }
 
 /* Usage bars, as Top intents */
 .kothok-bar-row + .kothok-bar-row { margin-top: 14px; }
@@ -136,7 +136,7 @@
 
 .kothok-field { margin-bottom: 14px; }
 .kothok-field > label, .kothok-field > .kothok-field-label { display: block; font-size: 12px; font-weight: 500; color: var(--k-gray-700); margin-bottom: 6px; }
-.kothok-field input[type="text"], .kothok-field input[type="email"], .kothok-field select { width: 100%; max-width: 420px; height: 36px; padding: 0 12px; margin: 0; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius-sm); background: #fff; color: var(--k-gray-900); font-size: 14px; box-shadow: var(--k-shadow-sm); }
+.kothok-field input[type="text"], .kothok-field input[type="email"], .kothok-field input[type="number"], .kothok-field select { width: 100%; max-width: 420px; height: 36px; padding: 0 12px; margin: 0; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius-sm); background: #fff; color: var(--k-gray-900); font-size: 14px; box-shadow: var(--k-shadow-sm); }
 .kothok-field input:focus, .kothok-field select:focus { border-color: var(--k-indigo-500); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); outline: none; }
 .kothok-help { font-size: 12px; color: var(--k-gray-500); margin-top: 4px; }
 .kothok-check { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid var(--k-gray-100); }
@@ -179,3 +179,63 @@
 .kothok-muted { color: var(--k-gray-500); }
 .kothok-danger-zone { border-color: #fecdd3; }
 .kothok-footer { margin-top: 28px; font-size: 12px; color: var(--k-gray-500); text-align: center; }
+
+/* Messenger tab: settings beside a preview, as the dashboard's Installation page */
+.kothok-grid-messenger { grid-template-columns: minmax(0, 1fr) 380px; align-items: start; }
+@media (max-width: 1100px) { .kothok-grid-messenger { grid-template-columns: 1fr; } }
+.kothok-picker { max-width: 520px; }
+.kothok-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
+.kothok-chips:empty { display: none; }
+.kothok-chip { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 3px 4px 3px 10px; border: 1px solid var(--k-gray-200); border-radius: 999px; background: #fff; font-size: 13px; box-shadow: var(--k-shadow-sm); }
+.kothok-chip small { color: var(--k-gray-500); font-size: 11px; }
+.kothok-chip-remove { display: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--k-gray-500); font-size: 16px; line-height: 1; cursor: pointer; }
+.kothok-picker.is-ready .kothok-chip-remove { display: inline-flex; align-items: center; justify-content: center; }
+.kothok-chip-remove:hover { background: var(--k-gray-100); color: var(--k-gray-900); }
+.kothok-chip-remove:focus-visible { outline: 2px solid rgba(99, 102, 241, 0.35); }
+.kothok-picker-search { position: relative; }
+.kothok-picker-search input[type="search"] { width: 100%; height: 36px; padding: 0 12px; margin: 0; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius-sm); background: #fff; font-size: 14px; box-shadow: var(--k-shadow-sm); }
+.kothok-picker-search input[type="search"]:focus { border-color: var(--k-indigo-500); box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15); outline: none; }
+.kothok-results { position: absolute; z-index: 10; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; background: #fff; border: 1px solid var(--k-gray-200); border-radius: var(--k-radius-sm); box-shadow: 0 10px 24px -8px rgba(17, 24, 39, 0.2); }
+.kothok-results [role="option"] { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; }
+.kothok-results [role="option"]:hover, .kothok-results [aria-selected="true"] { background: var(--k-indigo-50); color: var(--k-indigo-700); }
+.kothok-results small { color: var(--k-gray-500); font-size: 11px; }
+.kothok-results-note { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--k-gray-500); }
+.kothok details > summary { cursor: pointer; font-size: 13px; }
+
+/* The preview: a picture of the widget, painted in the dashboard's colour */
+.kothok-preview { --k-brand: var(--k-indigo-600); --pv-bg: #fff; --pv-fg: var(--k-gray-900); --pv-muted: var(--k-gray-500); --pv-bubble: var(--k-gray-100); --pv-line: var(--k-gray-200);
+	position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; padding: 20px; border-radius: var(--k-radius);
+	background: repeating-linear-gradient(135deg, var(--k-gray-50) 0 10px, #fff 10px 20px); border: 1px solid var(--k-gray-100); }
+.kothok-preview.is-left { align-items: flex-start; }
+.kothok-preview.is-dark { --pv-bg: #111827; --pv-fg: #f9fafb; --pv-muted: #9ca3af; --pv-bubble: #1f2937; --pv-line: #374151; }
+.kothok-pv-panel { width: 100%; max-width: 300px; overflow: hidden; border-radius: 16px; background: var(--pv-bg); color: var(--pv-fg); box-shadow: 0 12px 32px -8px rgba(17, 24, 39, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.kothok-pv-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--pv-line); }
+.kothok-preview.is-brand .kothok-pv-head { background: var(--k-brand); color: #fff; border-bottom-color: transparent; }
+.kothok-pv-head img, .kothok-pv-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.kothok-pv-avatar { display: inline-flex; align-items: center; justify-content: center; background: var(--k-brand); color: #fff; font-weight: 600; text-transform: uppercase; }
+.kothok-preview.is-brand .kothok-pv-avatar { background: rgba(255, 255, 255, 0.2); }
+.kothok-pv-head div b { display: block; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.kothok-pv-head div span { display: block; font-size: 12px; color: var(--pv-muted); }
+.kothok-preview.is-brand .kothok-pv-head div span { color: rgba(255, 255, 255, 0.8); }
+.kothok-pv-body { min-height: 120px; padding: 16px; }
+.kothok-pv-bubble { display: inline-block; max-width: 85%; padding: 9px 12px; border-radius: 14px 14px 14px 4px; background: var(--pv-bubble); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.kothok-pv-composer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 12px; padding: 8px 8px 8px 14px; border: 1px solid var(--pv-line); border-radius: 999px; font-size: 13px; color: var(--pv-muted); }
+.kothok-pv-composer i { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--k-brand); color: #fff; }
+.kothok-pv-launcher { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--k-brand); color: #fff; box-shadow: 0 8px 20px -6px rgba(17, 24, 39, 0.35); }
+
+/* Getting-started checklist, as Fin's setup guide */
+.kothok-setup { margin-bottom: 16px; }
+.kothok-setup .kothok-bar { margin-bottom: 8px; }
+.kothok-setup .kothok-bar i { background: var(--k-emerald-500); }
+.kothok-checklist { margin: 0; padding: 0; list-style: none; }
+.kothok-checklist li { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 0; border-top: 1px solid var(--k-gray-100); }
+.kothok-checklist li:first-child { border-top: 0; }
+.kothok-checklist li > div { flex: 1; min-width: 0; }
+.kothok-checklist b { display: block; font-size: 14px; font-weight: 500; }
+.kothok-checklist b + span { display: block; font-size: 12px; color: var(--k-gray-500); }
+.kothok-checklist .is-done b { color: var(--k-gray-500); text-decoration: line-through; text-decoration-color: var(--k-gray-300); }
+.kothok-check-dot { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed var(--k-gray-300); color: #fff; }
+.kothok-checklist .is-done .kothok-check-dot { border: 0; background: var(--k-emerald-500); }
+@media (max-width: 782px) { .kothok-checklist li { flex-wrap: wrap; } }
+.kothok-legacy { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 16px; padding: 12px; border-radius: var(--k-radius-sm); background: var(--k-amber-50); }
+.kothok-legacy .kothok-help { margin: 0; color: var(--k-amber-900); }

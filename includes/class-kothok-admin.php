@@ -3,7 +3,7 @@
  * The Kothok page in WordPress admin, in the Kothok dashboard's look.
  *
  * Not connected: onboarding. Create a Kothok account here, or connect an
- * existing one. Connected: Overview, Chat widget, Knowledge, Billing and
+ * existing one. Connected: Overview, Messenger, Knowledge, Billing and
  * Settings tabs. The merchant edits the knowledge base in the Kothok
  * dashboard. The Knowledge tab opens it through a one-time signed-in link.
  *
@@ -88,6 +88,18 @@ class Kothok_Admin {
 			return;
 		}
 		wp_enqueue_style( 'kothok-admin', plugins_url( 'assets/admin.css', KOTHOK_FILE ), array(), KOTHOK_VERSION );
+		// Plain, readable JavaScript on core's own packages: no build step, no bundled library.
+		wp_enqueue_script(
+			'kothok-admin',
+			plugins_url( 'assets/admin.js', KOTHOK_FILE ),
+			array( 'wp-api-fetch', 'wp-i18n', 'wp-html-entities' ),
+			KOTHOK_VERSION,
+			array(
+				'in_footer' => true,
+				'strategy'  => 'defer',
+			)
+		);
+		wp_set_script_translations( 'kothok-admin', 'kothok' );
 	}
 
 	private static function guard( $action ) {
@@ -111,22 +123,47 @@ class Kothok_Admin {
 		$tab = isset( $_POST['tab'] ) ? sanitize_key( wp_unslash( $_POST['tab'] ) ) : '';
 		$tab = in_array( $tab, self::TABS, true ) ? $tab : 'overview';
 
-		if ( isset( $_POST['widget'] ) ) {
-			$position = isset( $_POST['position'] ) ? sanitize_key( wp_unslash( $_POST['position'] ) ) : 'bottom-right';
-			$color    = isset( $_POST['color'] ) ? sanitize_hex_color( wp_unslash( $_POST['color'] ) ) : '';
-			$hide_on  = isset( $_POST['hide_on'] ) ? array_filter( array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['hide_on'] ) ) ) ) ) : array();
-			$widget   = array(
-				'enabled'  => ! empty( $_POST['enabled'] ),
-				'position' => in_array( $position, array( 'bottom-right', 'bottom-left' ), true ) ? $position : 'bottom-right',
-				'color'    => $color ? $color : '',
-				'open'     => ! empty( $_POST['open'] ),
-				'promo'    => ! empty( $_POST['promo'] ),
-				'hide_on'  => array_values( $hide_on ),
-			);
+		if ( isset( $_POST['public_key_only'] ) ) {
 			if ( ! Kothok_Options::is_connected() && isset( $_POST['public_key'] ) ) {
-				// The manual way in, for agencies and locked-down admins.
-				$widget['public_key'] = sanitize_text_field( wp_unslash( $_POST['public_key'] ) );
+				// The manual way in, for agencies and locked-down admins. Only the
+				// key changes: the Messenger settings stay as they are.
+				Kothok_Options::save_widget(
+					array(
+						'public_key' => sanitize_text_field( wp_unslash( $_POST['public_key'] ) ),
+						'enabled'    => true,
+					)
+				);
 			}
+		} elseif ( isset( $_POST['reset_color'] ) ) {
+			// A colour from plugin 1.2 or older, which no field here edits any more.
+			Kothok_Options::save_widget(
+				array(
+					'color'        => '',
+					'color_synced' => false,
+				)
+			);
+		} elseif ( isset( $_POST['widget'] ) ) {
+			// Ticked pages from the list, plus any other IDs typed below it.
+			$hide_on = isset( $_POST['hide_pages'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['hide_pages'] ) ) : array();
+			if ( isset( $_POST['hide_on'] ) ) {
+				$hide_on = array_merge( $hide_on, array_map( 'absint', explode( ',', sanitize_text_field( wp_unslash( $_POST['hide_on'] ) ) ) ) );
+			}
+			$offset = function ( $name ) {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in guard().
+				$value = isset( $_POST[ $name ] ) ? trim( sanitize_text_field( wp_unslash( $_POST[ $name ] ) ) ) : '';
+				// Empty keeps the widget's default; 0 is a real distance.
+				return is_numeric( $value ) ? min( 200, absint( $value ) ) : '';
+			};
+			// Position and colour are not posted: the dashboard sets them.
+			$widget = array(
+				'enabled'       => ! empty( $_POST['enabled'] ),
+				'open'          => ! empty( $_POST['open'] ),
+				'promo'         => ! empty( $_POST['promo'] ),
+				'hide_on'       => array_values( array_unique( array_filter( $hide_on ) ) ),
+				'hide_checkout' => ! empty( $_POST['hide_checkout'] ),
+				'offset_x'      => $offset( 'offset_x' ),
+				'offset_y'      => $offset( 'offset_y' ),
+			);
 			Kothok_Options::save_widget( $widget );
 		}
 
@@ -276,6 +313,10 @@ class Kothok_Admin {
 			'external' => '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
 			'arrow'    => '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
 			'globe'    => '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+			'inbox'    => '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+			'palette'  => '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+			'sparkles' => '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+			'send'     => '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
 		);
 		$path = isset( $paths[ $name ] ) ? $paths[ $name ] : '';
 		// Static markup from the list above; nothing user-supplied.
@@ -395,7 +436,12 @@ class Kothok_Admin {
 					$pill_text   = $failing ? __( 'Reconnect needed', 'kothok' ) : ( $unreachable ? __( 'Kothok unreachable', 'kothok' ) : ( $connected ? __( 'Connected', 'kothok' ) : __( 'Not connected', 'kothok' ) ) );
 					?>
 					<span class="kothok-pill<?php echo esc_attr( $pill_class ); ?>"><?php echo esc_html( $pill_text ); ?></span>
-					<?php if ( $connected ) { self::open_in_kothok( 'dashboard', __( 'Open Kothok', 'kothok' ), 'outline' ); } ?>
+					<?php
+					if ( $connected ) {
+						self::open_in_kothok( 'conversations', __( 'Inbox', 'kothok' ), 'outline' );
+						self::open_in_kothok( 'dashboard', __( 'Open Kothok', 'kothok' ), 'outline' );
+					}
+					?>
 				</div>
 			</div>
 			<div class="kothok-wrap">
@@ -441,7 +487,7 @@ class Kothok_Admin {
 	private static function render_tabs( $current ) {
 		$labels = array(
 			'overview'  => __( 'Overview', 'kothok' ),
-			'widget'    => __( 'Chat widget', 'kothok' ),
+			'widget'    => __( 'Messenger', 'kothok' ),
 			'knowledge' => __( 'Knowledge', 'kothok' ),
 			'billing'   => __( 'Billing', 'kothok' ),
 			'settings'  => __( 'Settings', 'kothok' ),
@@ -506,7 +552,15 @@ class Kothok_Admin {
 				</div>
 				<details class="kothok-section">
 					<summary class="kothok-muted"><?php esc_html_e( 'Cannot use Connect? Paste your public key', 'kothok' ); ?></summary>
-					<?php self::form_open( self::ACTION_SAVE, array( 'tab' => 'overview', 'widget' => '1', 'enabled' => '1', 'promo' => '1' ) ); ?>
+					<?php
+					self::form_open(
+						self::ACTION_SAVE,
+						array(
+							'tab'             => 'overview',
+							'public_key_only' => '1',
+						)
+					);
+					?>
 						<div class="kothok-field kothok-section"><label for="k-key"><?php esc_html_e( 'Public key', 'kothok' ); ?></label>
 							<input id="k-key" name="public_key" type="text" value="<?php echo esc_attr( Kothok_Options::widget()['public_key'] ); ?>">
 							<p class="kothok-help"><?php esc_html_e( 'Shows the chat only. Products and pages do not sync without Connect.', 'kothok' ); ?></p></div>
@@ -522,6 +576,92 @@ class Kothok_Admin {
 	// Tabs
 	// ------------------------------------------------------------------
 
+	/**
+	 * Getting started, as a checklist: each step is done from Kothok's own
+	 * state, and an open step links to where it is done. Gone once all are done.
+	 *
+	 * @param array $status The cached status answer.
+	 */
+	private static function render_setup( array $status ) {
+		$woo    = class_exists( 'WooCommerce' );
+		$look   = self::look( $status );
+		$widget = Kothok_Options::widget();
+		$steps  = array(
+			array(
+				'done'  => true,
+				'title' => __( 'Connect this site', 'kothok' ),
+				'text'  => __( 'Kothok and this site are linked.', 'kothok' ),
+			),
+			array(
+				// Kothok says so; an older Kothok without the flag: a colour or logo of their own.
+				'done'  => isset( $look['customized'] ) ? ! empty( $look['customized'] ) : ( ! empty( $look['color'] ) || ! empty( $look['logo'] ) ),
+				'title' => __( 'Make the messenger yours', 'kothok' ),
+				'text'  => __( 'Your name, logo, colour and greeting.', 'kothok' ),
+				'open'  => 'installation',
+				'label' => __( 'Customize', 'kothok' ),
+			),
+			array(
+				'done'  => ! empty( $status['knowledge_source_count'] ),
+				'title' => __( 'Teach your assistant', 'kothok' ),
+				'text'  => __( 'Add files, websites and answers it can use.', 'kothok' ),
+				'open'  => 'knowledge-base',
+				'label' => __( 'Add knowledge', 'kothok' ),
+			),
+		);
+		if ( $woo ) {
+			// Synced once, not "has products": product_count counts in-stock ones only.
+			$on      = ! empty( $status['sync_enabled'] );
+			$steps[] = array(
+				'done'  => ! empty( $status['last_synced_at'] ),
+				'title' => __( 'Sync your products', 'kothok' ),
+				'text'  => $on ? __( 'Prices and stock, so it can recommend and sell.', 'kothok' ) : __( 'Waiting for Kothok to switch product sync on for your account.', 'kothok' ),
+				'sync'  => $on,
+				'label' => __( 'Sync now', 'kothok' ),
+			);
+		}
+		$steps[] = array(
+			'done'  => ! empty( $look['installed'] ) && $widget['enabled'],
+			'title' => __( 'Go live', 'kothok' ),
+			'text'  => $widget['enabled'] ? __( 'Done after the first chat on your site. Try it yourself.', 'kothok' ) : __( 'The messenger is switched off on this site.', 'kothok' ),
+			'url'   => $widget['enabled'] ? home_url( '/' ) : self::tab_url( 'widget' ),
+			'blank' => $widget['enabled'],
+			'label' => $widget['enabled'] ? __( 'Visit your site', 'kothok' ) : __( 'Turn on', 'kothok' ),
+		);
+		$done    = count( array_filter( wp_list_pluck( $steps, 'done' ) ) );
+		if ( count( $steps ) === $done ) {
+			return;
+		}
+		?>
+		<div class="kothok-card kothok-setup">
+			<div class="kothok-card-head"><div><h2><?php esc_html_e( 'Get your assistant ready', 'kothok' ); ?></h2>
+				<p><?php echo esc_html( sprintf( /* translators: 1: steps done, 2: all steps */ __( '%1$d of %2$d done', 'kothok' ), $done, count( $steps ) ) ); ?></p></div>
+				<span class="kothok-tile sm indigo"><?php echo self::icon( 'sparkles', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span></div>
+			<div class="kothok-bar"><i style="width: <?php echo (int) round( 100 * $done / count( $steps ) ); ?>%"></i></div>
+			<ol class="kothok-checklist">
+				<?php foreach ( $steps as $step ) : ?>
+					<li class="<?php echo $step['done'] ? 'is-done' : ''; ?>">
+						<span class="kothok-check-dot"><?php echo $step['done'] ? self::icon( 'check', 14 ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span>
+						<div><b><?php echo esc_html( $step['title'] ); ?></b><span><?php echo esc_html( $step['text'] ); ?></span></div>
+						<?php
+						if ( ! $step['done'] ) {
+							if ( ! empty( $step['open'] ) ) {
+								self::open_in_kothok( $step['open'], $step['label'], 'outline' );
+							} elseif ( ! empty( $step['sync'] ) ) {
+								self::form_open( self::ACTION_SYNC, array( 'what' => 'products' ), 'kothok-inline' );
+								self::button( $step['label'], 'outline', 'refresh' );
+								echo '</form>';
+							} elseif ( ! empty( $step['url'] ) ) {
+								echo '<a class="kothok-btn kothok-btn-outline" href="' . esc_url( $step['url'] ) . '"' . ( ! empty( $step['blank'] ) ? ' target="_blank" rel="noopener"' : '' ) . '>' . esc_html( $step['label'] ) . '</a>';
+							}
+						}
+						?>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+		</div>
+		<?php
+	}
+
 	private static function render_overview( array $status, array $flags ) {
 		$woo     = class_exists( 'WooCommerce' );
 		$billing = Kothok_Account::billing();
@@ -535,7 +675,7 @@ class Kothok_Admin {
 		</div>
 		<?php
 		if ( $flags['welcome'] ) {
-			self::banner( 'ok', 'check', __( 'Your assistant is live', 'kothok' ), __( 'Next, choose how the chat looks on the Chat widget tab.', 'kothok' ) );
+			self::banner( 'ok', 'check', __( 'Your assistant is live', 'kothok' ), __( 'Finish the steps below to make it yours.', 'kothok' ) );
 		}
 		if ( $flags['syncing'] ) {
 			self::banner( 'ok', 'refresh', __( 'Sync started', 'kothok' ), __( 'It runs in the background, a few products at a time.', 'kothok' ) );
@@ -543,6 +683,7 @@ class Kothok_Admin {
 		if ( $woo && isset( $status['sync_enabled'] ) && ! $status['sync_enabled'] ) {
 			self::banner( '', 'alert', __( 'Product sync is not switched on yet', 'kothok' ), __( 'The chat works now. Products sync as soon as Kothok enables it for your account.', 'kothok' ) );
 		}
+		self::render_setup( $status );
 		?>
 		<div class="kothok-grid kothok-grid-4">
 			<?php
@@ -607,33 +748,172 @@ class Kothok_Admin {
 		<?php
 	}
 
+	/**
+	 * The dashboard's widget settings from the last status answer.
+	 *
+	 * @param array $status The cached status answer.
+	 * @return array The widget block, or an empty array.
+	 */
+	private static function look( array $status ) {
+		return isset( $status['widget'] ) && is_array( $status['widget'] ) ? $status['widget'] : array();
+	}
+
+	/**
+	 * A static picture of the messenger as the dashboard sets it up. Only
+	 * markup and CSS: no script. The one request from the browser is the
+	 * dashboard's logo, over HTTPS and without the admin URL as referrer.
+	 *
+	 * @param array $look   The dashboard's widget settings.
+	 * @param array $widget This site's widget option.
+	 */
+	private static function render_preview( array $look, array $widget ) {
+		$color = ! empty( $look['color'] ) ? $look['color'] : $widget['color'];
+		$color = preg_match( '/^#[0-9a-fA-F]{3,8}$/', (string) $color ) ? $color : '#4f46e5';
+		$theme = isset( $look['theme'] ) && in_array( $look['theme'], array( 'dark', 'brand' ), true ) ? $look['theme'] : 'light';
+		$left  = isset( $look['position'] ) ? 'left' === $look['position'] : 'bottom-left' === $widget['position'];
+		$title = ! empty( $look['title'] ) ? $look['title'] : get_bloginfo( 'name' );
+		$logo  = ! empty( $look['logo'] ) ? esc_url( (string) $look['logo'], array( 'https' ) ) : '';
+		?>
+		<div class="kothok-preview is-<?php echo esc_attr( $theme ); ?><?php echo $left ? ' is-left' : ''; ?>" style="--k-brand: <?php echo esc_attr( $color ); ?>" aria-hidden="true">
+			<div class="kothok-pv-panel">
+				<div class="kothok-pv-head">
+					<?php if ( '' !== $logo ) : ?>
+						<img src="<?php echo $logo; // phpcs:ignore WordPress.Security.EscapeOutput -- esc_url() above. ?>" alt="" width="32" height="32" referrerpolicy="no-referrer">
+					<?php else : ?>
+						<span class="kothok-pv-avatar"><?php echo esc_html( function_exists( 'mb_substr' ) ? mb_substr( $title, 0, 1 ) : substr( $title, 0, 1 ) ); ?></span>
+					<?php endif; ?>
+					<div><b><?php echo esc_html( $title ); ?></b><span><?php esc_html_e( 'Replies instantly', 'kothok' ); ?></span></div>
+				</div>
+				<div class="kothok-pv-body">
+					<p class="kothok-pv-bubble"><?php echo esc_html( ! empty( $look['greeting'] ) ? $look['greeting'] : __( 'Hi 👋 How can I help you today?', 'kothok' ) ); ?></p>				</div>
+				<div class="kothok-pv-composer">
+					<span><?php echo esc_html( ! empty( $look['placeholder'] ) ? $look['placeholder'] : __( 'How can we help?', 'kothok' ) ); ?></span>
+					<i><?php echo self::icon( 'send', 14 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></i>
+				</div>
+			</div>
+			<span class="kothok-pv-launcher"><?php echo self::icon( 'chat', 22 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span>
+		</div>
+		<?php
+	}
+
 	private static function render_widget( array $status, array $flags ) {
 		$widget = Kothok_Options::widget();
+		$look   = self::look( $status );
+		$woo    = class_exists( 'WooCommerce' );
+		$hidden = array_map( 'intval', $widget['hide_on'] );
+		// Admin only: the titles of the hidden pages, in one query.
+		$found = array();
+		if ( $hidden ) {
+			$items = get_posts(
+				array(
+					'post_type'      => 'any',
+					'post_status'    => 'any',
+					'post__in'       => $hidden,
+					'posts_per_page' => count( $hidden ),
+					'orderby'        => 'post__in',
+				)
+			);
+			foreach ( $items as $item ) {
+				$found[ $item->ID ] = $item;
+			}
+		}
+		// Singular names by post type, for the chips and the search results.
+		$types = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $type ) {
+			$types[ $name ] = $type->labels->singular_name;
+		}
 		?>
-		<div class="kothok-card">
-			<div class="kothok-card-head"><div><h2><?php esc_html_e( 'Chat widget', 'kothok' ); ?></h2>
-				<p><?php esc_html_e( 'How the chat looks and where it shows. It loads after your page, so it never slows it down.', 'kothok' ); ?></p></div></div>
-			<?php self::form_open( self::ACTION_SAVE, array( 'tab' => 'widget', 'widget' => '1' ) ); ?>
+		<div class="kothok-grid kothok-grid-messenger">
+			<div class="kothok-card">
+				<div class="kothok-card-head"><div><h2><?php esc_html_e( 'On this site', 'kothok' ); ?></h2>
+					<p><?php esc_html_e( 'Where and when the messenger shows. It loads after your page, so it never slows it down.', 'kothok' ); ?></p></div></div>
 				<?php
-				self::check( 'enabled', $widget['enabled'], __( 'Show the chat', 'kothok' ), __( 'On every page, except the ones listed below.', 'kothok' ) );
-				self::check( 'open', $widget['open'], __( 'Open when the page loads', 'kothok' ), __( 'Most sites leave this off.', 'kothok' ) );
-				self::check( 'promo', $widget['promo'], __( 'Show the greeting bubble', 'kothok' ), __( 'A short hello beside the chat button.', 'kothok' ) );
+				self::form_open(
+					self::ACTION_SAVE,
+					array(
+						'tab'    => 'widget',
+						'widget' => '1',
+					)
+				);
 				?>
-				<div class="kothok-grid kothok-grid-2 kothok-section">
-					<div class="kothok-field"><label for="k-position"><?php esc_html_e( 'Position', 'kothok' ); ?></label>
-						<select id="k-position" name="position">
-							<option value="bottom-right" <?php selected( $widget['position'], 'bottom-right' ); ?>><?php esc_html_e( 'Bottom right', 'kothok' ); ?></option>
-							<option value="bottom-left" <?php selected( $widget['position'], 'bottom-left' ); ?>><?php esc_html_e( 'Bottom left', 'kothok' ); ?></option>
-						</select></div>
-					<div class="kothok-field"><label for="k-color"><?php esc_html_e( 'Colour', 'kothok' ); ?></label>
-						<input id="k-color" name="color" type="text" placeholder="#4F46E5" value="<?php echo esc_attr( $widget['color'] ); ?>">
-						<p class="kothok-help"><?php esc_html_e( 'A hex colour. Empty uses Kothok indigo.', 'kothok' ); ?></p></div>
+					<?php
+					self::check( 'enabled', $widget['enabled'], __( 'Show the messenger', 'kothok' ), __( 'On every page, except the ones you hide it on below.', 'kothok' ) );
+					self::check( 'promo', $widget['promo'], __( 'Show the greeting bubble', 'kothok' ), __( 'A short hello beside the launcher, before the visitor opens the chat.', 'kothok' ) );
+					self::check( 'open', $widget['open'], __( 'Open when the page loads', 'kothok' ), __( 'Most sites leave this off.', 'kothok' ) );
+					if ( $woo ) {
+						self::check( 'hide_checkout', $widget['hide_checkout'], __( 'Hide on cart and checkout', 'kothok' ), __( 'Keeps the launcher clear of the order button while the shopper pays.', 'kothok' ) );
+					}
+					?>
+					<div class="kothok-field kothok-section">
+						<span class="kothok-field-label" id="k-hide-label"><?php esc_html_e( 'Hide on pages', 'kothok' ); ?></span>
+						<?php // The chips' inputs start disabled: admin.js enables them, and without it the field in noscript carries the IDs. ?>
+						<div class="kothok-picker" data-types="<?php echo esc_attr( wp_json_encode( $types ) ); ?>">
+							<ul class="kothok-chips" aria-labelledby="k-hide-label">
+								<?php foreach ( $hidden as $id ) : ?>
+									<?php
+									$item  = isset( $found[ $id ] ) ? $found[ $id ] : null;
+									$title = $item ? get_the_title( $item ) : '';
+									$title = '' !== $title ? $title : sprintf( /* translators: %d: post ID */ __( '#%d', 'kothok' ), $id );
+									$kind  = $item && isset( $types[ $item->post_type ] ) ? $types[ $item->post_type ] : ( $item ? $item->post_type : __( 'Not found', 'kothok' ) );
+									?>
+									<li class="kothok-chip"><input type="hidden" name="hide_pages[]" value="<?php echo (int) $id; ?>" disabled>
+										<span><?php echo esc_html( $title ); ?></span><small><?php echo esc_html( $kind ); ?></small>
+										<button type="button" class="kothok-chip-remove" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page title */ __( 'Show on %s again', 'kothok' ), $title ) ); ?>">&times;</button></li>
+								<?php endforeach; ?>
+							</ul>
+							<div class="kothok-picker-search" hidden>
+								<input id="k-hide-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="k-hide-results" aria-labelledby="k-hide-label" placeholder="<?php esc_attr_e( 'Search pages, posts and products', 'kothok' ); ?>">
+								<ul id="k-hide-results" class="kothok-results" role="listbox" hidden></ul>
+							</div>
+						</div>
+						<p class="kothok-help kothok-picker-empty"<?php echo $hidden ? ' hidden' : ''; ?>><?php esc_html_e( 'The messenger shows on every page.', 'kothok' ); ?></p>
+						<noscript>
+							<input id="k-exclude" name="hide_on" type="text" aria-labelledby="k-hide-label" value="<?php echo esc_attr( implode( ',', $hidden ) ); ?>">
+							<p class="kothok-help"><?php esc_html_e( 'Page, post or product IDs, separated by commas.', 'kothok' ); ?></p>
+						</noscript>
+					</div>
+					<div class="kothok-grid kothok-grid-2 kothok-section">
+						<div class="kothok-field"><label for="k-offset-x"><?php esc_html_e( 'Space from the side', 'kothok' ); ?></label>
+							<input id="k-offset-x" name="offset_x" type="number" min="0" max="200" placeholder="20" value="<?php echo esc_attr( '' === $widget['offset_x'] ? '' : (int) $widget['offset_x'] ); ?>"></div>
+						<div class="kothok-field"><label for="k-offset-y"><?php esc_html_e( 'Space from the bottom', 'kothok' ); ?></label>
+							<input id="k-offset-y" name="offset_y" type="number" min="0" max="200" placeholder="20" value="<?php echo esc_attr( '' === $widget['offset_y'] ? '' : (int) $widget['offset_y'] ); ?>"></div>
+					</div>
+					<p class="kothok-help"><?php esc_html_e( 'In pixels. Raise them when the launcher covers a cookie notice or a back-to-top button. Empty is 20.', 'kothok' ); ?></p>
+					<div class="kothok-actions"><?php self::button( __( 'Save', 'kothok' ) ); ?></div>
+				</form>
+			</div>
+			<div class="kothok-card kothok-preview-card">
+				<div class="kothok-card-head"><div><h2><?php esc_html_e( 'Messenger', 'kothok' ); ?></h2>
+					<p><?php esc_html_e( 'Its look, text and answers are set in Kothok and reach every page within a minute.', 'kothok' ); ?></p></div>
+					<?php if ( $look ) : ?>
+						<span class="kothok-pill<?php echo ! empty( $look['installed'] ) ? ' is-on' : ''; ?>"><?php echo esc_html( ! empty( $look['installed'] ) ? __( 'Live', 'kothok' ) : __( 'No chats yet', 'kothok' ) ); ?></span>
+					<?php endif; ?></div>
+				<?php self::render_preview( $look, $widget ); ?>
+				<?php if ( ! $look ) : ?>
+					<p class="kothok-help kothok-section"><?php esc_html_e( 'The preview shows defaults until Kothok sends this site\'s settings.', 'kothok' ); ?></p>
+				<?php endif; ?>
+				<?php if ( '' !== $widget['color'] && empty( $widget['color_synced'] ) && empty( $look['color'] ) ) : ?>
+					<div class="kothok-legacy">
+						<p class="kothok-help"><?php echo esc_html( sprintf( /* translators: %s: hex colour */ __( 'The colour %s was set in an earlier version of this plugin. Set a colour in Kothok to replace it, or remove it here.', 'kothok' ), $widget['color'] ) ); ?></p>
+						<?php
+						self::form_open(
+							self::ACTION_SAVE,
+							array(
+								'tab'         => 'widget',
+								'reset_color' => '1',
+							),
+							'kothok-inline'
+						);
+						?>
+							<?php self::button( __( 'Use Kothok\'s colour', 'kothok' ), 'outline' ); ?>
+						</form>
+					</div>
+				<?php endif; ?>
+				<div class="kothok-actions">
+					<?php self::open_in_kothok( 'installation', __( 'Customize in Kothok', 'kothok' ) ); ?>
+					<?php self::open_in_kothok( 'behaviour', __( 'AI behaviour', 'kothok' ), 'outline' ); ?>
 				</div>
-				<div class="kothok-field"><label for="k-exclude"><?php esc_html_e( 'Hide on pages', 'kothok' ); ?></label>
-					<input id="k-exclude" name="hide_on" type="text" value="<?php echo esc_attr( implode( ',', $widget['hide_on'] ) ); ?>">
-					<p class="kothok-help"><?php esc_html_e( 'Page or post IDs, separated by commas.', 'kothok' ); ?></p></div>
-				<?php self::button( __( 'Save widget', 'kothok' ) ); ?>
-			</form>
+			</div>
 		</div>
 		<?php
 	}
