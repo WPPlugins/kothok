@@ -4,7 +4,7 @@ Tags: ai agents, ai, woocommerce, live chat, customer support
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,10 @@ If your site has little traffic, set up a server cron for WordPress so backgroun
 
 No measurable slowdown is a release requirement. On the front end the plugin adds one deferred script tag and no database queries. Syncing runs in background jobs, one at a time, each limited to a few seconds.
 
+= Does it work when WP-Cron is off? =
+
+Yes. Many hosts set DISABLE_WP_CRON and have no server cron. Then the plugin runs its own sync jobs: when a job is late, the next page that someone opens on your site adds a short script, which starts the job after the page has loaded. Visitors do not wait for it, and it starts at most once a minute. It runs only Kothok's own jobs, never WordPress's cron, so the setting stays on for WordPress and your other plugins. The Overview tab shows how the jobs run on your site.
+
 = Where do I change the chat's colour, logo and greeting? =
 
 In your Kothok dashboard, under Installation. Open it from the Messenger tab with Customize in Kothok. The change reaches every page of your site within a minute, without a save in WordPress. The Messenger tab shows a preview and keeps the settings that belong to this site: where the chat shows, and how far it sits from the corner.
@@ -87,6 +91,18 @@ On a multisite network, a site can activate the plugin only for itself. If you d
 
 == Changelog ==
 
+= 1.2.5 =
+* Sync works on sites where WP-Cron is off (DISABLE_WP_CRON) and no server cron runs it. Before, pages and products never reached Kothok on such sites, and nothing said why. Now a late job starts from the next page view, after the page has loaded, at most once a minute. Only Kothok's own jobs run.
+* The Kothok page shows the sync as it happens: "Sending to Kothok: 40 pages left", "Kothok is learning 20 pages", then "Up to date". While the page is open, it also runs the jobs, so "Send all pages again" completes while you watch.
+* Pages and products that Kothok did not add show on the Knowledge and Overview tabs with the reason, for example a full knowledge base, with a button to fix it.
+* The Knowledge tab shows how many knowledge sources your plan allows, and how many pages of this site are in your knowledge base.
+* The Overview tab says how the background jobs run, and has a "Run now" button when they are late.
+* A banner says so when KOTHOK_SYNC_DISABLED in wp-config.php switches the sync off.
+* Plan and billing links from Kothok can come through Kothok's own address (backend.kothok.ai), so a change of payment provider needs no plugin update.
+* Leave out pages: on the Knowledge tab, pick the pages and posts the assistant must not learn from. A page you leave out is removed from Kothok, and one you take back is sent again.
+* The "Also learn from blog posts" switch says how many posts the assistant does not read yet.
+* The setup checklist counts your own pages as knowledge: "Teach your assistant" is done when your pages are in Kothok.
+* When another chat plugin is active (Chatway, Tidio, tawk.to, Crisp, LiveChat, Smartsupp, JivoChat or Zoho SalesIQ), the Overview says that visitors see two chat buttons, with a choice: hide Kothok's chat, keep both, or open Plugins.
 
 = 1.2.4 =
 * Kothok now takes payments with Stripe instead of Polar. The plan and billing buttons open the Stripe checkout and customer portal again. Before, the plugin showed "Kothok sent a link to an unknown address".

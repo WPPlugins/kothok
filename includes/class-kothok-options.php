@@ -122,6 +122,10 @@ class Kothok_Options {
 			array(
 				'sync_paused'             => false,
 				'push_posts'              => false,
+				// Pages and posts the merchant leaves out of the assistant's knowledge.
+				'exclude_pages'           => array(),
+				// Other chat plugins the merchant chose to keep next to Kothok, by folder slug.
+				'chats_ok'                => array(),
 				'image_hosts'             => array(),
 				// The merchant's consent to orders created from the chat. Off
 				// until an administrator turns it on in Settings.

@@ -24,7 +24,7 @@ function kothok_uninstall_site() {
 	foreach ( Kothok_Options::ALL as $kothok_option ) {
 		delete_option( $kothok_option );
 	}
-	foreach ( array( Kothok_Queue::DB_OPTION, Kothok_Products::STATE, Kothok_Products::DIRTY, Kothok_Content::DIRTY, Kothok_Content::RETRY, Kothok_Content::RENDERING, Kothok_Content::ELEMENTOR_FAILED, Kothok_Content::SKIPPED, Kothok_Content::DATA_VERSION_OPTION, Kothok_Full_Sync::STATE, Kothok_Full_Sync::DATA_VERSION, Kothok_Jobs::LOCK, Kothok_Jobs::ON_CRON, Kothok_Jobs::MOVING, Kothok_Jobs::HELD, Kothok_Jobs::MOVED, Kothok_Orders::NONCES ) as $kothok_option ) {
+	foreach ( array( Kothok_Queue::DB_OPTION, Kothok_Products::STATE, Kothok_Products::DIRTY, Kothok_Content::DIRTY, Kothok_Content::RETRY, Kothok_Content::RENDERING, Kothok_Content::ELEMENTOR_FAILED, Kothok_Content::SKIPPED, Kothok_Content::DATA_VERSION_OPTION, Kothok_Full_Sync::STATE, Kothok_Full_Sync::DATA_VERSION, Kothok_Jobs::LOCK, Kothok_Runner::CLAIM, Kothok_Runner::LAST_RUN, Kothok_Jobs::ON_CRON, Kothok_Jobs::MOVING, Kothok_Jobs::HELD, Kothok_Jobs::MOVED, Kothok_Orders::NONCES ) as $kothok_option ) {
 		delete_option( $kothok_option );
 	}
 	delete_transient( Kothok_Connect::CHALLENGE );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Kothok AI
  * Description:       The Kothok AI assistant on your site, with your WooCommerce products and pages kept in sync.
- * Version:           1.2.4
+ * Version:           1.2.5
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Kothok
@@ -17,7 +17,7 @@
  */
 
 defined( 'ABSPATH' ) || exit;
-define( 'KOTHOK_VERSION', '1.2.4' );
+define( 'KOTHOK_VERSION', '1.2.5' );
 define( 'KOTHOK_FILE', __FILE__ );
 define( 'KOTHOK_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -36,6 +36,7 @@ require_once KOTHOK_DIR . 'includes/class-kothok-options.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-api.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-queue.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-jobs.php';
+require_once KOTHOK_DIR . 'includes/class-kothok-runner.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-connect.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-widget.php';
 require_once KOTHOK_DIR . 'includes/class-kothok-products.php';
@@ -64,6 +65,7 @@ add_action(
 		Kothok_Connect::init();
 		Kothok_Queue::init();
 		Kothok_Jobs::init();
+		Kothok_Runner::init();
 		Kothok_Products::init();
 		Kothok_Full_Sync::init();
 		Kothok_Content::init();

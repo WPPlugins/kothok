@@ -239,3 +239,16 @@
 @media (max-width: 782px) { .kothok-checklist li { flex-wrap: wrap; } }
 .kothok-legacy { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 16px; padding: 12px; border-radius: var(--k-radius-sm); background: var(--k-amber-50); }
 .kothok-legacy .kothok-help { margin: 0; color: var(--k-amber-900); }
+
+/* Live sync progress (assets/admin.js). */
+.kothok .kothok-live { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; font-size: 13px; color: var(--k-gray-700, #374151); }
+.kothok .kothok-live-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--k-emerald-600, #059669); }
+.kothok .kothok-live[data-busy] .kothok-live-dot { background: var(--k-indigo-600, #4f46e5); animation: kothok-pulse 1.2s ease-in-out infinite; }
+@keyframes kothok-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .kothok .kothok-live[data-busy] .kothok-live-dot { animation: none; } }
+.kothok dd .kothok-live { margin: 0; }
+.kothok .kothok-jobs.is-late, .kothok .kothok-jobs.is-off { color: #b91c1c; }
+.kothok .kothok-errors { margin: 6px 0 0 18px; padding: 0; list-style: disc; font-size: 12px; color: #9f1239; }
+.kothok .kothok-errors li { margin: 2px 0; }
+.kothok .kothok-banner .kothok-actions { margin: 0; flex: none; }
+.kothok .kothok-banner { flex-wrap: wrap; }

@@ -24,6 +24,19 @@ class Kothok_Admin {
 	const ACTION_SAVE = 'kothok_save';
 	const ACTION_SYNC = 'kothok_sync_now';
 	const ACTION_SELLING = 'kothok_selling';
+	const ACTION_CONFLICT = 'kothok_conflict';
+	// Chat plugins whose button sits where Kothok's does, by folder slug. With
+	// two of them, a visitor sees two chat buttons and does not know which to use.
+	const OTHER_CHATS = array(
+		'chatway-live-chat'                   => 'Chatway',
+		'tidio-live-chat'                     => 'Tidio',
+		'tawkto-live-chat'                    => 'tawk.to',
+		'crisp'                               => 'Crisp',
+		'wp-live-chat-software-for-wordpress' => 'LiveChat',
+		'smartsupp-live-chat'                 => 'Smartsupp',
+		'jivochat'                            => 'JivoChat',
+		'zoho-salesiq'                        => 'Zoho SalesIQ',
+	);
 	const TABS        = array( 'overview', 'widget', 'knowledge', 'billing', 'settings' );
 
 	public static function init() {
@@ -32,6 +45,7 @@ class Kothok_Admin {
 		add_action( 'admin_post_' . self::ACTION_SAVE, array( __CLASS__, 'save' ) );
 		add_action( 'admin_post_' . self::ACTION_SYNC, array( __CLASS__, 'sync_now' ) );
 		add_action( 'admin_post_' . self::ACTION_SELLING, array( __CLASS__, 'save_selling' ) );
+		add_action( 'admin_post_' . self::ACTION_CONFLICT, array( __CLASS__, 'save_conflict' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( KOTHOK_FILE ), array( __CLASS__, 'links' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'auth_notice' ) );
 	}
@@ -100,6 +114,17 @@ class Kothok_Admin {
 			)
 		);
 		wp_set_script_translations( 'kothok-admin', 'kothok' );
+		// For the live sync progress (assets/admin.js). Core's api-fetch adds the REST nonce.
+		wp_add_inline_script(
+			'kothok-admin',
+			'window.kothokLive = ' . wp_json_encode(
+				array(
+					'run'      => '/kothok/v1/run',
+					'progress' => '/kothok/v1/progress',
+				)
+			) . ';',
+			'before'
+		);
 	}
 
 	private static function guard( $action ) {
@@ -174,12 +199,28 @@ class Kothok_Admin {
 				$h = strtolower( trim( $h ) );
 				return preg_match( '/^[a-z0-9.-]+\.[a-z]{2,}$/', $h ) ? $h : '';
 			}, (array) $hosts ) ) );
+			$exclude = $before['exclude_pages'];
+			if ( isset( $_POST['exclude_present'] ) ) {
+				// The chips, or without JavaScript the IDs field.
+				$exclude = isset( $_POST['exclude_pages'] ) ? (array) wp_unslash( $_POST['exclude_pages'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint below.
+				if ( isset( $_POST['exclude_ids'] ) ) {
+					$exclude = array_merge( $exclude, explode( ',', sanitize_text_field( wp_unslash( $_POST['exclude_ids'] ) ) ) );
+				}
+				$exclude = array_slice( array_values( array_unique( array_filter( array_map( 'absint', $exclude ) ) ) ), 0, 500 );
+			}
 			$settings = array(
-				'sync_paused' => isset( $_POST['sync_paused'] ) ? ! empty( $_POST['sync_paused'] ) : $before['sync_paused'],
-				'push_posts'  => isset( $_POST['push_posts_present'] ) ? ! empty( $_POST['push_posts'] ) : $before['push_posts'],
-				'image_hosts' => array_slice( $hosts, 0, 10 ),
+				'sync_paused'   => isset( $_POST['sync_paused'] ) ? ! empty( $_POST['sync_paused'] ) : $before['sync_paused'],
+				'push_posts'    => isset( $_POST['push_posts_present'] ) ? ! empty( $_POST['push_posts'] ) : $before['push_posts'],
+				'image_hosts'   => array_slice( $hosts, 0, 10 ),
+				'exclude_pages' => $exclude,
 			);
 			Kothok_Options::save_settings( $settings );
+			// A page left out, or taken back: send it again. item() sends a delete for a page left out.
+			$changed = array_merge( array_diff( $exclude, (array) $before['exclude_pages'] ), array_diff( (array) $before['exclude_pages'], $exclude ) );
+			if ( $changed && Kothok_Options::is_connected() ) {
+				Kothok_Queue::note( Kothok_Content::QUEUE, array_fill_keys( array_map( 'intval', $changed ), 'upsert' ) );
+				Kothok_Jobs::enqueue( Kothok_Content::HOOK_PUSH );
+			}
 			if ( Kothok_Options::is_connected() && $before['image_hosts'] !== $settings['image_hosts'] ) {
 				$result = Kothok_Api::request( 'POST', '/integrations/wordpress/v1/settings', array( 'image_hosts' => $settings['image_hosts'] ) );
 				if ( ! Kothok_Api::ok( $result ) ) {
@@ -197,6 +238,70 @@ class Kothok_Admin {
 		// phpcs:enable
 		wp_safe_redirect( self::tab_url( $tab, array( 'saved' => '1' ) ) );
 		exit;
+	}
+
+	/** The answer to "Visitors see two chat buttons": hide Kothok's chat, or keep both. */
+	public static function save_conflict() {
+		self::guard( self::ACTION_CONFLICT );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in guard().
+		$choice = isset( $_POST['choice'] ) ? sanitize_key( wp_unslash( $_POST['choice'] ) ) : '';
+		if ( 'hide' === $choice ) {
+			Kothok_Options::save_widget( array( 'enabled' => false ) );
+		} elseif ( 'keep' === $choice ) {
+			$settings = Kothok_Options::settings();
+			Kothok_Options::save_settings( array( 'chats_ok' => array_values( array_unique( array_merge( (array) $settings['chats_ok'], array_keys( self::other_chats() ) ) ) ) ) );
+		}
+		wp_safe_redirect( self::tab_url( 'overview', array( 'saved' => '1' ) ) );
+		exit;
+	}
+
+	/**
+	 * The other chat plugins that are active, and that the merchant did not
+	 * choose to keep: folder slug => name.
+	 */
+	private static function other_chats() {
+		$active = (array) get_option( 'active_plugins', array() );
+		if ( is_multisite() ) {
+			$active = array_merge( $active, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		$kept  = (array) Kothok_Options::settings()['chats_ok'];
+		$found = array();
+		foreach ( $active as $file ) {
+			$slug = strtok( (string) $file, '/' );
+			if ( isset( self::OTHER_CHATS[ $slug ] ) && ! in_array( $slug, $kept, true ) ) {
+				$found[ $slug ] = self::OTHER_CHATS[ $slug ];
+			}
+		}
+		return $found;
+	}
+
+	private static function render_conflict() {
+		$others = Kothok_Options::widget()['enabled'] ? self::other_chats() : array();
+		if ( ! $others ) {
+			return;
+		}
+		$names = implode( ', ', $others );
+		?>
+		<div class="kothok-banner" role="status">
+			<div class="kothok-banner-body">
+				<span class="kothok-tile sm"><?php echo self::icon( 'chat', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span>
+				<div><strong><?php esc_html_e( 'Visitors see two chat buttons', 'kothok' ); ?></strong>
+					<?php /* translators: %s: names of other chat plugins, such as "Chatway" */ ?>
+					<span><?php echo esc_html( sprintf( __( '%s is also active on this site. Choose one chat, so that visitors know where to ask.', 'kothok' ), $names ) ); ?></span></div>
+			</div>
+			<div class="kothok-actions">
+				<a class="kothok-btn kothok-btn-outline" href="<?php echo esc_url( admin_url( 'plugins.php' ) ); ?>"><?php esc_html_e( 'Open Plugins', 'kothok' ); ?></a>
+				<?php
+				self::form_open( self::ACTION_CONFLICT, array( 'choice' => 'hide' ), 'kothok-inline' );
+				self::button( __( "Hide Kothok's chat", 'kothok' ), 'outline' );
+				echo '</form>';
+				self::form_open( self::ACTION_CONFLICT, array( 'choice' => 'keep' ), 'kothok-inline' );
+				self::button( __( 'Keep both', 'kothok' ), 'outline' );
+				echo '</form>';
+				?>
+			</div>
+		</div>
+		<?php
 	}
 
 	public static function sync_now() {
@@ -370,6 +475,146 @@ class Kothok_Admin {
 		<?php
 	}
 
+	/**
+	 * One line of sync progress. While work waits, assets/admin.js runs the
+	 * jobs and updates the line from the /progress route.
+	 *
+	 * @param array  $progress Kothok_Runner::progress().
+	 * @param string $kind     "content" or "products".
+	 */
+	private static function live( array $progress, $kind ) {
+		$line = $progress[ $kind ];
+		?>
+		<p class="kothok-live" data-kind="<?php echo esc_attr( $kind ); ?>"<?php echo $line['busy'] ? ' data-busy="1"' : ''; ?> role="status" aria-live="polite">
+			<span class="kothok-live-dot" aria-hidden="true"></span><span class="kothok-live-text"><?php echo esc_html( $line['line'] ); ?></span>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Pages that Kothok did not add in the last 24 hours, with the reason and
+	 * one action. Kothok answers a push at once and saves it later, so this is
+	 * the only place where the merchant sees a refusal.
+	 */
+	private static function render_content_errors( array $status, $sources, $limit ) {
+		$sync = isset( $status['content_sync'] ) && is_array( $status['content_sync'] ) ? $status['content_sync'] : array();
+		$full = $limit && $sources >= $limit;
+		if ( empty( $sync['failed'] ) && ! $full ) {
+			return;
+		}
+		$failed = isset( $sync['failed'] ) ? (int) $sync['failed'] : 0;
+		?>
+		<div class="kothok-banner is-error" role="status">
+			<div class="kothok-banner-body">
+				<span class="kothok-tile sm"><?php echo self::icon( 'alert', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span>
+				<div>
+					<strong>
+					<?php
+					echo esc_html(
+						$failed
+							/* translators: %s: number of pages */
+							? sprintf( _n( '%s page was not added to your assistant', '%s pages were not added to your assistant', $failed, 'kothok' ), number_format_i18n( $failed ) )
+							: __( 'Your knowledge base is full', 'kothok' )
+					);
+					?>
+					</strong>
+					<?php if ( $full ) : ?>
+						<?php /* translators: %s: number of sources */ ?>
+						<span><?php echo esc_html( sprintf( __( 'Your plan allows %s knowledge sources, and all are used. Upgrade, or remove sources in the Kothok dashboard, to add more pages.', 'kothok' ), number_format_i18n( $limit ) ) ); ?></span>
+					<?php elseif ( ! empty( $sync['batch_error'] ) ) : ?>
+						<span><?php esc_html_e( 'Kothok could not save them. Click "Send all pages again" to try again.', 'kothok' ); ?></span>
+					<?php endif; ?>
+					<?php if ( ! empty( $sync['errors'] ) ) : ?>
+						<ul class="kothok-errors">
+							<?php
+							foreach ( array_slice( (array) $sync['errors'], 0, 5 ) as $error ) {
+								$id    = isset( $error['item'] ) ? absint( $error['item'] ) : 0;
+								$title = $id ? get_the_title( $id ) : '';
+								$text  = isset( $error['message'] ) ? (string) $error['message'] : '';
+								// A full knowledge base: the banner says why once; the list names the pages.
+								if ( $full && '' !== $title ) {
+									echo '<li><b>' . esc_html( wp_strip_all_tags( $title ) ) . '</b></li>';
+								} else {
+									echo '<li>' . ( '' !== $title ? '<b>' . esc_html( wp_strip_all_tags( $title ) ) . '</b>: ' : '' ) . esc_html( $text ) . '</li>';
+								}
+							}
+							?>
+						</ul>
+					<?php endif; ?>
+				</div>
+			</div>
+			<?php if ( $full ) : ?>
+				<div class="kothok-actions"><a class="kothok-btn kothok-btn-primary" href="<?php echo esc_url( self::tab_url( 'billing' ) ); ?>"><?php esc_html_e( 'See plans', 'kothok' ); ?></a></div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * A field that holds a list of posts: chips, and a search that adds one
+	 * (assets/admin.js). The chips' inputs start disabled: admin.js enables
+	 * them. Without JavaScript, the IDs field in noscript carries the list.
+	 *
+	 * @param array $field id (prefix of the element IDs), label, name (of the
+	 *                     chip inputs), ids, subtype (for /wp/v2/search),
+	 *                     placeholder, remove (label format of the remove
+	 *                     button), empty (text for an empty list), noscript
+	 *                     (name of the IDs field) and noscript_id.
+	 */
+	private static function picker( array $field ) {
+		$ids = array_values( array_filter( array_map( 'intval', (array) $field['ids'] ) ) );
+		// Admin only: the titles of the chosen posts, in one query.
+		$found = array();
+		if ( $ids ) {
+			foreach ( get_posts(
+				array(
+					'post_type'      => 'any',
+					'post_status'    => 'any',
+					'post__in'       => $ids,
+					'posts_per_page' => count( $ids ),
+					'orderby'        => 'post__in',
+				)
+			) as $item ) {
+				$found[ $item->ID ] = $item;
+			}
+		}
+		// Singular names by post type, for the chips and the search results.
+		$types = array();
+		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $type ) {
+			$types[ $name ] = $type->labels->singular_name;
+		}
+		$id = $field['id'];
+		?>
+		<div class="kothok-field kothok-section">
+			<span class="kothok-field-label" id="<?php echo esc_attr( $id ); ?>-label"><?php echo esc_html( $field['label'] ); ?></span>
+			<div class="kothok-picker" data-types="<?php echo esc_attr( wp_json_encode( $types ) ); ?>" data-name="<?php echo esc_attr( $field['name'] ); ?>" data-subtype="<?php echo esc_attr( $field['subtype'] ); ?>" data-remove="<?php echo esc_attr( $field['remove'] ); ?>">
+				<ul class="kothok-chips" aria-labelledby="<?php echo esc_attr( $id ); ?>-label">
+					<?php foreach ( $ids as $post_id ) : ?>
+						<?php
+						$item  = isset( $found[ $post_id ] ) ? $found[ $post_id ] : null;
+						$title = $item ? get_the_title( $item ) : '';
+						$title = '' !== $title ? $title : sprintf( /* translators: %d: post ID */ __( '#%d', 'kothok' ), $post_id );
+						$kind  = $item && isset( $types[ $item->post_type ] ) ? $types[ $item->post_type ] : ( $item ? $item->post_type : __( 'Not found', 'kothok' ) );
+						?>
+						<li class="kothok-chip"><input type="hidden" name="<?php echo esc_attr( $field['name'] ); ?>" value="<?php echo (int) $post_id; ?>" disabled>
+							<span><?php echo esc_html( $title ); ?></span><small><?php echo esc_html( $kind ); ?></small>
+							<button type="button" class="kothok-chip-remove" aria-label="<?php echo esc_attr( sprintf( $field['remove'], $title ) ); ?>">&times;</button></li>
+					<?php endforeach; ?>
+				</ul>
+				<div class="kothok-picker-search" hidden>
+					<input id="<?php echo esc_attr( $id ); ?>-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="<?php echo esc_attr( $id ); ?>-results" aria-labelledby="<?php echo esc_attr( $id ); ?>-label" placeholder="<?php echo esc_attr( $field['placeholder'] ); ?>">
+					<ul id="<?php echo esc_attr( $id ); ?>-results" class="kothok-results" role="listbox" hidden></ul>
+				</div>
+			</div>
+			<p class="kothok-help kothok-picker-empty"<?php echo $ids ? ' hidden' : ''; ?>><?php echo esc_html( $field['empty'] ); ?></p>
+			<noscript>
+				<input id="<?php echo esc_attr( $field['noscript_id'] ); ?>" name="<?php echo esc_attr( $field['noscript'] ); ?>" type="text" aria-labelledby="<?php echo esc_attr( $id ); ?>-label" value="<?php echo esc_attr( implode( ',', $ids ) ); ?>">
+				<p class="kothok-help"><?php esc_html_e( 'Page, post or product IDs, separated by commas.', 'kothok' ); ?></p>
+			</noscript>
+		</div>
+		<?php
+	}
+
 	private static function bar( $label, $used, $quota ) {
 		$used    = (int) $used;
 		$percent = $quota ? min( 100, round( 100 * $used / max( 1, (int) $quota ) ) ) : 0;
@@ -470,6 +715,10 @@ class Kothok_Admin {
 				}
 				if ( ! empty( $status['min_plugin_version'] ) && version_compare( KOTHOK_VERSION, $status['min_plugin_version'], '<' ) ) {
 					self::banner( '', 'alert', __( 'Update the Kothok plugin', 'kothok' ), __( 'Sync is paused until you update. The chat still works.', 'kothok' ) );
+				}
+				if ( $connected && defined( 'KOTHOK_SYNC_DISABLED' ) && KOTHOK_SYNC_DISABLED ) {
+					// Set by a developer or a host. Without this banner, nothing tells the merchant why nothing syncs.
+					self::banner( '', 'alert', __( 'Sync is switched off for this site', 'kothok' ), __( 'KOTHOK_SYNC_DISABLED is set in wp-config.php, so no page or product reaches Kothok. Remove it to sync again. The chat still works.', 'kothok' ) );
 				}
 				if ( ! $connected ) {
 					self::render_onboarding();
@@ -601,9 +850,10 @@ class Kothok_Admin {
 				'label' => __( 'Customize', 'kothok' ),
 			),
 			array(
-				'done'  => ! empty( $status['knowledge_source_count'] ),
+				// The site's own pages count: they are sent without a step from the merchant.
+				'done'  => ! empty( $status['knowledge_source_count'] ) || ! empty( $status['site_page_count'] ),
 				'title' => __( 'Teach your assistant', 'kothok' ),
-				'text'  => __( 'Add files, websites and answers it can use.', 'kothok' ),
+				'text'  => ! empty( $status['content_push_enabled'] ) ? __( 'Your published pages are learned on their own. Add files, websites and answers too.', 'kothok' ) : __( 'Add files, websites and answers it can use.', 'kothok' ),
 				'open'  => 'knowledge-base',
 				'label' => __( 'Add knowledge', 'kothok' ),
 			),
@@ -677,8 +927,12 @@ class Kothok_Admin {
 		if ( $flags['welcome'] ) {
 			self::banner( 'ok', 'check', __( 'Your assistant is live', 'kothok' ), __( 'Finish the steps below to make it yours.', 'kothok' ) );
 		}
-		if ( $flags['syncing'] ) {
-			self::banner( 'ok', 'refresh', __( 'Sync started', 'kothok' ), __( 'It runs in the background, a few products at a time.', 'kothok' ) );
+		self::render_conflict();
+		if ( $woo && ! empty( $status['product_sync']['failed'] ) ) {
+			$first = ! empty( $status['product_sync']['errors'][0]['message'] ) ? (string) $status['product_sync']['errors'][0]['message'] : __( 'Kothok could not save them. Click "Sync all products now" to try again.', 'kothok' );
+			$count = (int) $status['product_sync']['failed'];
+			/* translators: %s: number of products */
+			self::banner( 'error', 'alert', sprintf( _n( '%s product was not added to your assistant', '%s products were not added to your assistant', $count, 'kothok' ), number_format_i18n( $count ) ), $first );
 		}
 		if ( $woo && isset( $status['sync_enabled'] ) && ! $status['sync_enabled'] ) {
 			self::banner( '', 'alert', __( 'Product sync is not switched on yet', 'kothok' ), __( 'The chat works now. Products sync as soon as Kothok enables it for your account.', 'kothok' ) );
@@ -725,16 +979,37 @@ class Kothok_Admin {
 			<div class="kothok-card">
 				<div class="kothok-card-head"><div><h2><?php esc_html_e( 'Sync', 'kothok' ); ?></h2>
 					<p><?php esc_html_e( 'Changes reach Kothok in the background.', 'kothok' ); ?></p></div></div>
+				<?php
+				$jobs     = Kothok_Runner::job_state();
+				$progress = Kothok_Runner::progress();
+				?>
 				<dl class="kothok-kv">
+					<dt><?php esc_html_e( 'Background jobs', 'kothok' ); ?></dt>
+					<dd class="kothok-jobs is-<?php echo esc_attr( $jobs['state'] ); ?>"><?php echo esc_html( $jobs['text'] ); ?></dd>
+					<dt><?php esc_html_e( 'Pages', 'kothok' ); ?></dt>
+					<dd>
+						<?php
+						if ( empty( $status['content_push_enabled'] ) ) {
+							esc_html_e( 'Not switched on yet', 'kothok' );
+						} else {
+							self::live( $progress, 'content' );
+						}
+						?>
+					</dd>
 					<?php if ( $woo ) : ?>
+						<dt><?php esc_html_e( 'Products', 'kothok' ); ?></dt>
+						<dd><?php self::live( $progress, 'products' ); ?></dd>
 						<dt><?php esc_html_e( 'Last product sync', 'kothok' ); ?></dt>
 						<dd><?php echo esc_html( ! empty( $status['last_synced_at'] ) ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), get_date_from_gmt( gmdate( 'Y-m-d H:i:s', strtotime( $status['last_synced_at'] ) ) ) ) : __( 'Not yet', 'kothok' ) ); ?></dd>
 					<?php endif; ?>
-					<dt><?php esc_html_e( 'Pages', 'kothok' ); ?></dt>
-					<dd><?php echo esc_html( ! empty( $status['content_push_enabled'] ) ? __( 'Sent when you publish', 'kothok' ) : __( 'Not switched on yet', 'kothok' ) ); ?></dd>
-					<dt><?php esc_html_e( 'Paused', 'kothok' ); ?></dt>
-					<dd><?php echo esc_html( Kothok_Options::settings()['sync_paused'] ? __( 'Yes', 'kothok' ) : __( 'No', 'kothok' ) ); ?></dd>
 				</dl>
+				<?php if ( 'late' === $jobs['state'] ) : ?>
+					<div class="kothok-actions">
+						<?php self::form_open( Kothok_Runner::ACTION_RUN, array(), 'kothok-inline' ); ?>
+							<?php self::button( __( 'Run now', 'kothok' ), 'primary', 'refresh' ); ?>
+						</form>
+					</div>
+				<?php endif; ?>
 				<?php if ( $woo ) : ?>
 					<div class="kothok-actions">
 						<?php self::form_open( self::ACTION_SYNC, array( 'what' => 'products' ), 'kothok-inline' ); ?>
@@ -801,27 +1076,6 @@ class Kothok_Admin {
 		$look   = self::look( $status );
 		$woo    = class_exists( 'WooCommerce' );
 		$hidden = array_map( 'intval', $widget['hide_on'] );
-		// Admin only: the titles of the hidden pages, in one query.
-		$found = array();
-		if ( $hidden ) {
-			$items = get_posts(
-				array(
-					'post_type'      => 'any',
-					'post_status'    => 'any',
-					'post__in'       => $hidden,
-					'posts_per_page' => count( $hidden ),
-					'orderby'        => 'post__in',
-				)
-			);
-			foreach ( $items as $item ) {
-				$found[ $item->ID ] = $item;
-			}
-		}
-		// Singular names by post type, for the chips and the search results.
-		$types = array();
-		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $name => $type ) {
-			$types[ $name ] = $type->labels->singular_name;
-		}
 		?>
 		<div class="kothok-grid kothok-grid-messenger">
 			<div class="kothok-card">
@@ -844,34 +1098,23 @@ class Kothok_Admin {
 						self::check( 'hide_checkout', $widget['hide_checkout'], __( 'Hide on cart and checkout', 'kothok' ), __( 'Keeps the launcher clear of the order button while the shopper pays.', 'kothok' ) );
 					}
 					?>
-					<div class="kothok-field kothok-section">
-						<span class="kothok-field-label" id="k-hide-label"><?php esc_html_e( 'Hide on pages', 'kothok' ); ?></span>
-						<?php // The chips' inputs start disabled: admin.js enables them, and without it the field in noscript carries the IDs. ?>
-						<div class="kothok-picker" data-types="<?php echo esc_attr( wp_json_encode( $types ) ); ?>">
-							<ul class="kothok-chips" aria-labelledby="k-hide-label">
-								<?php foreach ( $hidden as $id ) : ?>
-									<?php
-									$item  = isset( $found[ $id ] ) ? $found[ $id ] : null;
-									$title = $item ? get_the_title( $item ) : '';
-									$title = '' !== $title ? $title : sprintf( /* translators: %d: post ID */ __( '#%d', 'kothok' ), $id );
-									$kind  = $item && isset( $types[ $item->post_type ] ) ? $types[ $item->post_type ] : ( $item ? $item->post_type : __( 'Not found', 'kothok' ) );
-									?>
-									<li class="kothok-chip"><input type="hidden" name="hide_pages[]" value="<?php echo (int) $id; ?>" disabled>
-										<span><?php echo esc_html( $title ); ?></span><small><?php echo esc_html( $kind ); ?></small>
-										<button type="button" class="kothok-chip-remove" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page title */ __( 'Show on %s again', 'kothok' ), $title ) ); ?>">&times;</button></li>
-								<?php endforeach; ?>
-							</ul>
-							<div class="kothok-picker-search" hidden>
-								<input id="k-hide-search" type="search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="k-hide-results" aria-labelledby="k-hide-label" placeholder="<?php esc_attr_e( 'Search pages, posts and products', 'kothok' ); ?>">
-								<ul id="k-hide-results" class="kothok-results" role="listbox" hidden></ul>
-							</div>
-						</div>
-						<p class="kothok-help kothok-picker-empty"<?php echo $hidden ? ' hidden' : ''; ?>><?php esc_html_e( 'The messenger shows on every page.', 'kothok' ); ?></p>
-						<noscript>
-							<input id="k-exclude" name="hide_on" type="text" aria-labelledby="k-hide-label" value="<?php echo esc_attr( implode( ',', $hidden ) ); ?>">
-							<p class="kothok-help"><?php esc_html_e( 'Page, post or product IDs, separated by commas.', 'kothok' ); ?></p>
-						</noscript>
-					</div>
+					<?php
+					self::picker(
+						array(
+							'id'          => 'k-hide',
+							'label'       => __( 'Hide on pages', 'kothok' ),
+							'name'        => 'hide_pages[]',
+							'ids'         => $hidden,
+							'subtype'     => 'any',
+							'placeholder' => __( 'Search pages, posts and products', 'kothok' ),
+							/* translators: %s: page title */
+							'remove'      => __( 'Show on %s again', 'kothok' ),
+							'empty'       => __( 'The messenger shows on every page.', 'kothok' ),
+							'noscript'    => 'hide_on',
+							'noscript_id' => 'k-exclude',
+						)
+					);
+					?>
 					<div class="kothok-grid kothok-grid-2 kothok-section">
 						<div class="kothok-field"><label for="k-offset-x"><?php esc_html_e( 'Space from the side', 'kothok' ); ?></label>
 							<input id="k-offset-x" name="offset_x" type="number" min="0" max="200" placeholder="20" value="<?php echo esc_attr( '' === $widget['offset_x'] ? '' : (int) $widget['offset_x'] ); ?>"></div>
@@ -920,16 +1163,22 @@ class Kothok_Admin {
 
 	private static function render_knowledge( array $status, array $flags ) {
 		$settings = Kothok_Options::settings();
-		if ( $flags['syncing'] ) {
-			self::banner( 'ok', 'refresh', __( 'Pages are being sent', 'kothok' ), __( 'They appear in your knowledge base within a few minutes.', 'kothok' ) );
-		}
+		$sources  = isset( $status['knowledge_source_count'] ) ? (int) $status['knowledge_source_count'] : 0;
+		$limit    = isset( $status['knowledge_source_limit'] ) ? (int) $status['knowledge_source_limit'] : 0;
+		self::render_content_errors( $status, $sources, $limit );
 		?>
 		<div class="kothok-grid kothok-grid-2">
 			<div class="kothok-card kothok-tone-sky">
 				<div class="kothok-card-head"><div><h2><?php esc_html_e( 'Knowledge base', 'kothok' ); ?></h2>
 					<p><?php esc_html_e( 'What your assistant knows: your pages, files, websites and custom answers.', 'kothok' ); ?></p></div>
 					<span class="kothok-tile sky"><?php echo self::icon( 'book', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput -- static SVG. ?></span></div>
-				<div class="kothok-value"><strong><?php echo esc_html( number_format_i18n( isset( $status['knowledge_source_count'] ) ? (int) $status['knowledge_source_count'] : 0 ) ); ?></strong><span><?php esc_html_e( 'sources', 'kothok' ); ?></span></div>
+				<div class="kothok-value"><strong><?php echo esc_html( number_format_i18n( $sources ) ); ?></strong><span><?php esc_html_e( 'sources', 'kothok' ); ?></span></div>
+				<?php
+				if ( $limit ) {
+					// Before the limit stops a page, not after.
+					self::bar( __( 'Sources in your plan', 'kothok' ), $sources, $limit );
+				}
+				?>
 				<p class="kothok-help"><?php esc_html_e( 'Add files and websites, write custom answers and edit what the assistant learned in the Kothok dashboard. Pages from this site update here when you publish.', 'kothok' ); ?></p>
 				<div class="kothok-actions"><?php self::open_in_kothok( 'knowledge-base', __( 'Update knowledge base', 'kothok' ) ); ?></div>
 			</div>
@@ -937,6 +1186,10 @@ class Kothok_Admin {
 				<div class="kothok-card-head"><div><h2><?php esc_html_e( 'From this site', 'kothok' ); ?></h2>
 					<p><?php esc_html_e( 'Published pages, including your policies, teach the assistant.', 'kothok' ); ?></p></div></div>
 				<?php
+				self::live( Kothok_Runner::progress(), 'content' );
+				if ( isset( $status['site_page_count'] ) ) {
+					echo '<p class="kothok-help">' . esc_html( sprintf( /* translators: %s: number of pages */ _n( '%s page of this site is in your knowledge base.', '%s pages of this site are in your knowledge base.', (int) $status['site_page_count'], 'kothok' ), number_format_i18n( (int) $status['site_page_count'] ) ) ) . '</p>';
+				}
 				$skipped = array_count_values( Kothok_Content::skipped() );
 				if ( $skipped ) {
 					$parts = array();
@@ -952,12 +1205,53 @@ class Kothok_Admin {
 						/* translators: %s: number of pages */
 						$parts[] = sprintf( _n( '%s page excluded by a filter', '%s pages excluded by a filter', $skipped['filter'], 'kothok' ), number_format_i18n( $skipped['filter'] ) );
 					}
-					/* translators: %s: list such as "4 store pages, 2 pages with almost no text" */
-					echo '<p class="kothok-help">' . esc_html( sprintf( __( 'Left out, since they teach the assistant nothing: %s.', 'kothok' ), implode( ', ', $parts ) ) ) . '</p>';
+					if ( ! empty( $skipped['excluded'] ) ) {
+						/* translators: %s: number of pages */
+						echo '<p class="kothok-help">' . esc_html( sprintf( _n( '%s page left out by you.', '%s pages left out by you.', $skipped['excluded'], 'kothok' ), number_format_i18n( $skipped['excluded'] ) ) ) . '</p>';
+					}
+					if ( $parts ) {
+						/* translators: %s: list such as "4 store pages, 2 pages with almost no text" */
+						echo '<p class="kothok-help">' . esc_html( sprintf( __( 'Left out, since they teach the assistant nothing: %s.', 'kothok' ), implode( ', ', $parts ) ) ) . '</p>';
+					}
 				}
-				self::form_open( self::ACTION_SAVE, array( 'tab' => 'knowledge', 'sync' => '1', 'push_posts_present' => '1' ) );
+				// Posts the assistant does not read yet: say so where the switch is.
+				$posts = $settings['push_posts'] ? 0 : (int) wp_count_posts( 'post' )->publish;
+				self::form_open(
+					self::ACTION_SAVE,
+					array(
+						'tab'                => 'knowledge',
+						'sync'               => '1',
+						'push_posts_present' => '1',
+						'exclude_present'    => '1',
+					)
+				);
 				?>
-					<?php self::check( 'push_posts', $settings['push_posts'], __( 'Also learn from blog posts', 'kothok' ), __( 'Any author can publish a post, and the assistant reads it, so this is off by default.', 'kothok' ) ); ?>
+					<?php
+					self::check(
+						'push_posts',
+						$settings['push_posts'],
+						__( 'Also learn from blog posts', 'kothok' ),
+						$posts > 1
+							/* translators: %s: number of posts */
+							? sprintf( _n( 'Your site has %s blog post that the assistant does not read yet. Any author can publish a post, so this is off by default.', 'Your site has %s blog posts that the assistant does not read yet. Any author can publish a post, so this is off by default.', $posts, 'kothok' ), number_format_i18n( $posts ) )
+							: __( 'Any author can publish a post, and the assistant reads it, so this is off by default.', 'kothok' )
+					);
+					self::picker(
+						array(
+							'id'          => 'k-leave',
+							'label'       => __( 'Leave out pages', 'kothok' ),
+							'name'        => 'exclude_pages[]',
+							'ids'         => $settings['exclude_pages'],
+							'subtype'     => 'page,post',
+							'placeholder' => __( 'Search pages and posts', 'kothok' ),
+							/* translators: %s: page title */
+							'remove'      => __( 'Learn from %s again', 'kothok' ),
+							'empty'       => __( 'The assistant learns from every published page.', 'kothok' ),
+							'noscript'    => 'exclude_ids',
+							'noscript_id' => 'k-leave-ids',
+						)
+					);
+					?>
 					<div class="kothok-actions"><?php self::button( __( 'Save', 'kothok' ), 'outline' ); ?></div>
 				</form>
 				<div class="kothok-actions">

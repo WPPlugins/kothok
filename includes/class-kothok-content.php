@@ -284,6 +284,10 @@ class Kothok_Content {
 	 * @param string|null $text Set to the page's text when it was rendered here.
 	 */
 	private static function skip_reason( WP_Post $post, &$text ) {
+		// The merchant's own choice wins over the rules and the filter below.
+		if ( in_array( (int) $post->ID, array_map( 'intval', (array) Kothok_Options::settings()['exclude_pages'] ), true ) ) {
+			return 'excluded';
+		}
 		$reason = self::store_page( $post ) ? 'store' : '';
 		if ( '' === $reason ) {
 			$text = self::text( $post );

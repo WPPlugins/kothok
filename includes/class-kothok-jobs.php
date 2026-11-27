@@ -453,6 +453,15 @@ class Kothok_Jobs {
 		return false;
 	}
 
+	/**
+	 * Take a claim for $seconds. Return its value, for release(), or '' when
+	 * another request holds it.
+	 */
+	public static function claim( $name, $seconds ) {
+		$value = time() . ' ' . wp_generate_password( 12, false );
+		return self::take( $name, $value, $seconds ) ? $value : '';
+	}
+
 	/** Give back a claim, only if this caller still holds it. */
 	public static function release( $name, $value ) {
 		global $wpdb;

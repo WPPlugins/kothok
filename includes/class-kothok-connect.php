@@ -75,18 +75,22 @@ class Kothok_Connect {
 	}
 
 	/**
-	 * The hosts the plugin sends the browser to: the Kothok dashboard and the
-	 * payment pages of Stripe and SSLCommerz. Stripe uses the same hosts in
-	 * test mode. SSLCommerz has a sandbox host.
+	 * The hosts the plugin sends the browser to: the Kothok dashboard, the
+	 * Kothok API (its billing go-links redirect to the payment page, so a new
+	 * payment provider needs no plugin update), and the payment pages of
+	 * Stripe and SSLCommerz. Stripe uses the same hosts in test mode.
+	 * SSLCommerz has a sandbox host.
 	 */
 	public static function redirect_hosts() {
 		$dashboard = wp_parse_url( KOTHOK_DASHBOARD_URL, PHP_URL_HOST );
+		$api       = wp_parse_url( KOTHOK_API_BASE, PHP_URL_HOST );
 		return array_values(
 			array_unique(
 				array_filter(
 					array(
 						'kothok.ai',
 						$dashboard ? strtolower( $dashboard ) : '',
+						$api ? strtolower( $api ) : '',
 						'checkout.stripe.com',
 						'billing.stripe.com',
 						'securepay.sslcommerz.com',
